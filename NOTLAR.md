@@ -71,7 +71,7 @@ Yeni sayfa: `python tools/make_page.py girdi.png --id <id> --title "<başlık>" 
 - Kolay sayfanın tüm bölgeleri dolunca %100 tam son bölgede geldi; çizgiler/semboller/palet söndü, "Tekrar izle / Görseli kaydet / Galeri" çıktı; tekrar oynatma çalıştı, "Videoyu kaydet" düğmesi göründü.
 - Yardımlı modda yanlış renkle doldurma reddedildi ve doğru kutu parladı; silgi tamamlanmayı geri aldı.
 - Üretim derlemesi: service worker etkin; sunucu kapatılınca daha önce açılmış sayfa önbellekten açıldı.
-- 1991 bölgeli stres sayfası (`#stres-testi`, galeride yok, `tools/art/gen_stress.py`) açıldı; sığdırılmış görünümde kare ~3 ms, yakın görünümde ilk kare 318 ms (ilk GPU yüklemesi), sonrası ~6 ms (yalnızca CPU tarafı ölçüldü).
+- 1991 bölgeli stres sayfası açıldı (yayından kaldırıldı; yeniden üretmek için: `python tools/art/gen_stress.py` ve `make_page.py ... --colors 30`); sığdırılmış görünümde kare ~3 ms, yakın görünümde ilk kare 318 ms (ilk GPU yüklemesi), sonrası ~6 ms (yalnızca CPU tarafı ölçüldü).
 
 ### Denenmedi (cihaz yok) — Bölüm 12
 
@@ -89,4 +89,3 @@ Yeni sayfa: `python tools/make_page.py girdi.png --id <id> --title "<başlık>" 
 
 - `DecompressionStream` gerekiyor (Safari 16.4+, Chrome 80+). Daha eski tarayıcılarda sayfa açılmaz.
 - iOS'ta büyük canvas bellek sınırı: 2400 × 3394 boya + geçici çizgi tuvali (~65 MB). Eski iPad'lerde denenmeli.
-- `public/pages/stres-testi` derlemeye de kopyalanır (~1 MB); yayından önce silinebilir.
