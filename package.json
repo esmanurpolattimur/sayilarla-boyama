@@ -1,0 +1,19 @@
+{
+  "name": "sayilarla-boyama",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "test": "vitest run",
+    "pages": "python tools/art/gen_samples.py && python tools/make_page.py tools/art/out/kolay-deniz-feneri.png --id deniz-feneri --title \"Deniz Feneri\" --colors 12 && python tools/make_page.py tools/art/out/orta-dag-evi.png --id dag-evi --title \"Dağ Evi\" --colors 24 && python tools/make_page.py tools/art/out/zor-mercan-resifi.png --id mercan-resifi --title \"Mercan Resifi\" --colors 37"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.9",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

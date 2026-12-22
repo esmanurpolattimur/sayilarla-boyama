@@ -1,0 +1,46 @@
+import { Editor } from "./screens/editor";
+import { Gallery } from "./screens/gallery";
+import { loadPrefs, type Prefs } from "./storage/db";
+import { showDialog } from "./ui/dialog";
+
+const app = document.getElementById("app")!;
+let prefs: Prefs;
+let gallery: Gallery | null = null;
+
+function showGallery(): void {
+  gallery?.destroy();
+  gallery = new Gallery(app, { open: (id) => void openEditor(id) });
+  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+}
+
+async function openEditor(id: string): Promise<void> {
+  gallery?.destroy();
+  gallery = null;
+  try {
+    await Editor.open(app, { pageId: id, prefs, onExit: showGallery });
+    if (location.hash !== `#${id}`) history.replaceState(null, "", `#${encodeURIComponent(id)}`);
+  } catch (e) {
+    console.error(e);
+    const msg = e instanceof Error ? e.message : String(e);
+    showGallery();
+    await showDialog(app, `Sayfa açılamadı: ${msg}`, [{ label: "Tamam", value: "ok" }]);
+  }
+}
+
+async function start(): Promise<void> {
+  prefs = await loadPrefs();
+  const id = decodeURIComponent(location.hash.slice(1));
+  if (id) await openEditor(id);
+  else showGallery();
+}
+
+window.addEventListener("error", (e) => console.error("beklenmeyen hata", e.error));
+window.addEventListener("unhandledrejection", (e) => console.error("beklenmeyen hata", e.reason));
+
+void start();
+
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch((e) => console.warn("SW kaydı başarısız", e));
+  });
+}

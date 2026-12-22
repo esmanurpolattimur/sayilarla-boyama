@@ -1,0 +1,138 @@
+/**
+ * IndexedDB kaydı. Sunucu ve hesap yok.
+ * saves: sayfa başına boyama durumu; prefs: genel ayarlar.
+ */
+export const SAVE_FORMAT = 1;
+
+export type LogEntry =
+  | {
+      t: "stroke";
+      color: string;
+      size: number; // px
+      opacity: number;
+      eraser: boolean;
+      mode: "free" | "assisted";
+      region: number; // yardımlı modda kırpılan bölge, yoksa -1
+      pts: number[]; // x, y, basınç (düz dizi)
+    }
+  | { t: "fill"; region: number; color: string; x: number; y: number };
+
+export interface SaveRecord {
+  id: string; // sayfa kimliği
+  format: number;
+  pageVersion: number;
+  paint: Blob; // PNG
+  thumb: Blob | null;
+  completed: number[];
+  percent: number;
+  log: LogEntry[];
+  selectedColor: number;
+  brush: { sizePct: number; opacity: number; tool: "brush" | "eraser" };
+  updatedAt: number;
+}
+
+export interface Prefs {
+  leftHanded: boolean;
+  sound: boolean;
+  hideLines: boolean;
+  highlight: boolean;
+  assisted: boolean;
+  penUsed: boolean;
+  miniPalette: { open: boolean; x: number; y: number };
+}
+
+export const DEFAULT_PREFS: Prefs = {
+  leftHanded: false,
+  sound: false,
+  hideLines: false,
+  highlight: false,
+  assisted: false,
+  penUsed: false,
+  miniPalette: { open: false, x: -1, y: -1 },
+};
+
+const DB_NAME = "sayilarla-boyama";
+const DB_VERSION = 1;
+
+let dbPromise: Promise<IDBDatabase> | null = null;
+
+export function openDb(factory: IDBFactory = indexedDB): Promise<IDBDatabase> {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
+    const req = factory.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains("saves")) db.createObjectStore("saves", { keyPath: "id" });
+      if (!db.objectStoreNames.contains("prefs")) db.createObjectStore("prefs");
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => {
+      dbPromise = null;
+      reject(req.error);
+    };
+  });
+  return dbPromise;
+}
+
+function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  return openDb().then(
+    (db) =>
+      new Promise<T>((resolve, reject) => {
+        const t = db.transaction(store, mode);
+        const req = fn(t.objectStore(store));
+        t.oncomplete = () => resolve(req.result);
+        t.onerror = () => reject(t.error);
+        t.onabort = () => reject(t.error);
+      }),
+  );
+}
+
+export class SaveError extends Error {}
+
+/** Kaydı okur ve doğrular; bozuksa SaveError fırlatır. */
+export async function loadSave(id: string, pageVersion: number): Promise<SaveRecord | null> {
+  const rec = (await tx("saves", "readonly", (s) => s.get(id))) as SaveRecord | undefined;
+  if (!rec) return null;
+  if (rec.format !== SAVE_FORMAT || rec.pageVersion !== pageVersion) {
+    throw new SaveError("Kayıt bu sayfa sürümüyle uyuşmuyor.");
+  }
+  if (!(rec.paint instanceof Blob) || !Array.isArray(rec.log) || !Array.isArray(rec.completed)) {
+    throw new SaveError("Kayıt bozuk.");
+  }
+  return rec;
+}
+
+export async function getSaveSummary(id: string): Promise<Pick<SaveRecord, "thumb" | "percent" | "updatedAt"> | null> {
+  try {
+    const rec = (await tx("saves", "readonly", (s) => s.get(id))) as SaveRecord | undefined;
+    if (!rec) return null;
+    return { thumb: rec.thumb instanceof Blob ? rec.thumb : null, percent: Number(rec.percent) || 0, updatedAt: rec.updatedAt };
+  } catch {
+    return null;
+  }
+}
+
+export async function getRawSave(id: string): Promise<SaveRecord | undefined> {
+  return (await tx("saves", "readonly", (s) => s.get(id))) as SaveRecord | undefined;
+}
+
+export function putSave(rec: SaveRecord): Promise<IDBValidKey> {
+  return tx("saves", "readwrite", (s) => s.put(rec));
+}
+
+export function deleteSave(id: string): Promise<undefined> {
+  return tx("saves", "readwrite", (s) => s.delete(id));
+}
+
+export async function loadPrefs(): Promise<Prefs> {
+  try {
+    const v = (await tx("prefs", "readonly", (s) => s.get("prefs"))) as Partial<Prefs> | undefined;
+    return { ...DEFAULT_PREFS, ...(v ?? {}), miniPalette: { ...DEFAULT_PREFS.miniPalette, ...(v?.miniPalette ?? {}) } };
+  } catch {
+    return { ...DEFAULT_PREFS };
+  }
+}
+
+export function savePrefs(p: Prefs): Promise<IDBValidKey> {
+  return tx("prefs", "readwrite", (s) => s.put(p, "prefs"));
+}

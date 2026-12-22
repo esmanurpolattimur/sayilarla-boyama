@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "pages": [
+    {
+      "id": "deniz-feneri",
+      "title": "Deniz Feneri",
+      "colors": 12,
+      "regions": 34,
+      "totalArea": 8145600
+    },
+    {
+      "id": "dag-evi",
+      "title": "Dağ Evi",
+      "colors": 24,
+      "regions": 78,
+      "totalArea": 8145600
+    },
+    {
+      "id": "mercan-resifi",
+      "title": "Mercan Resifi",
+      "colors": 37,
+      "regions": 226,
+      "totalArea": 8145600
+    }
+  ]
+}
