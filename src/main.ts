@@ -53,7 +53,7 @@ window.addEventListener(DB_BLOCKED_EVENT, () => {
   if (blockedNotice) return;
   blockedNotice = document.createElement("div");
   blockedNotice.className = "overlay";
-  blockedNotice.innerHTML = `<div class="dialog" role="alertdialog" aria-modal="true"><p>Uygulama güncelleniyor, ama eski sürümü başka bir sekmede ya da ana ekrandaki uygulamada hâlâ açık. Onu kapatınca burası kendiliğinden devam eder.</p></div>`;
+  blockedNotice.innerHTML = `<div class="dialog" role="alertdialog" aria-modal="true"><p>Uygulama açılamıyor, çünkü eski sürümü başka bir sekmede ya da ana ekrandaki uygulamada hâlâ açık. O sekmeleri ve uygulamayı kapat; burası kendiliğinden devam eder. Devam etmezse bu sayfayı da kapatıp yeniden aç.</p></div>`;
   document.body.appendChild(blockedNotice);
 });
 window.addEventListener(DB_READY_EVENT, () => {

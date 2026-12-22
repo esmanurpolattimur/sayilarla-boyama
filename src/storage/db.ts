@@ -79,6 +79,11 @@ export function openDb(factory: IDBFactory = indexedDB): Promise<IDBDatabase> {
     req.onblocked = () => {
       if (typeof window !== "undefined") window.dispatchEvent(new Event(DB_BLOCKED_EVENT));
     };
+    // Başka bir sekmenin bekleyen yükseltmesinin arkasında kuyrukta kalınırsa onblocked hiç gelmez:
+    // 3 sn içinde açılmazsa yine haber ver.
+    const slow = typeof window !== "undefined" ? window.setTimeout(() => window.dispatchEvent(new Event(DB_BLOCKED_EVENT)), 3000) : 0;
+    req.addEventListener("success", () => clearTimeout(slow));
+    req.addEventListener("error", () => clearTimeout(slow));
     req.onsuccess = () => {
       const db = req.result;
       // Başka sekmede daha yeni bir sürüm yükseltme isterse bağlantıyı bırak, onu bekletme.
