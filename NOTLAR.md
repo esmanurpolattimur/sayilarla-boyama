@@ -101,6 +101,7 @@ Test seti (Wikimedia Commons, serbest lisans; yalnızca yerelde, repoda değil):
 - Kırp (dikey/yatay/kare, sürükle, tekerlekle yakınlaştır, 90° döndür), zorluk, boyanmış/boş geçişi, palet + renk/bölge sayısı, renk ve ayrıntı kaydırıcıları: çalışıyor. Yeni ayar süren önizlemeyi iptal ediyor.
 - Kayıt: yatay sayfa editörde doğru düzende açıldı; doldurulup sekme yenilenince %5 ve boyama yerinde; galeride "Fotoğraflarım" altında; yeniden adlandır ve sil (onaylı) çalışıyor, silince sayfa ve boyama kaydı birlikte gidiyor.
 - Desteklenmeyen dosya → "Bu biçim desteklenmiyor, JPG veya PNG dene." Kısa kenarı < 600 px → uyarı, devam ediliyor. EXIF Orientation=6 ile yan saklanmış fotoğraf dik açıldı ve yönü "Dikey" seçildi.
+- Aşama 8 fotoğraf sayfasında: 137 bölgeli yatay sayfanın tüm bölgeleri doldurulunca sondan bir önceki bölgede %99, son bölgede %100; bitiş ekranı ("Tekrar izle / Görseli kaydet / Galeri") çıktı, tekrar oynatma yatay sayfada çalıştı, "Görseli kaydet" 3394 × 2400 PNG üretti.
 - Gerçek HEIC dosyası ve "depolama dolu" durumu **denenmedi** (kod yolu: `QuotaExceededError` → "Cihazda yer kalmadı, sayfa kaydedilmedi").
 
 ### Tablette denendi (2026-12-22)
@@ -118,7 +119,7 @@ Kullanıcı yayındaki sürümü (GitHub Pages) bir **Android tablette** denedi 
 - [ ] Ekran döndürme — **denenmedi** (pencere boyutu değişimi kod yolu aynı)
 - [ ] 20 dakika boyamada bellek — **denenmedi** (geri alma 150 MB ile sınırlı)
 - [ ] Uçak modu — gerçek cihazda **denenmedi**; sunucuyu kapatarak masaüstünde geçti
-- [ ] Video dışa aktarma dosyasının oynatılması ve PNG indirme — indirme tetiklenmedi; PNG kaynağı 2400 × 3394 doğrulandı
+- [ ] Video dışa aktarma dosyasının oynatılması ve PNG indirme — indirme tetiklenmedi. PNG içeriği yakalanarak doğrulandı: dikey sayfada 2400 × 3394, yatay fotoğraf sayfasında 3394 × 2400 (Aşama 8)
 - [x] Yan çekilmiş telefon fotoğrafı doğru yönde açılıyor — masaüstü Chrome'da EXIF Orientation=6 ile denendi; gerçek telefon fotoğrafıyla **denenmedi**
 - [x] Fotoğraftan üretilen sayfa uygulama kapatılıp açılınca duruyor — masaüstü Chrome'da sekme yenilenerek denendi
 - [x] Hazır sayfaların hiçbiri referans videodaki çizimin kopyası değil
