@@ -16,10 +16,45 @@
       "totalArea": 8145600
     },
     {
+      "id": "cadi-kazani",
+      "title": "Cadı Kazanı",
+      "colors": 37,
+      "regions": 397,
+      "totalArea": 8145600
+    },
+    {
+      "id": "cicek-bahcesi",
+      "title": "Çiçek Bahçesi",
+      "colors": 37,
+      "regions": 614,
+      "totalArea": 8145600
+    },
+    {
+      "id": "ejderha-kalesi",
+      "title": "Ejderha Kalesi",
+      "colors": 37,
+      "regions": 530,
+      "totalArea": 8145600
+    },
+    {
       "id": "mercan-resifi",
       "title": "Mercan Resifi",
       "colors": 37,
       "regions": 226,
+      "totalArea": 8145600
+    },
+    {
+      "id": "okuma-kosesi",
+      "title": "Okuma Köşesi",
+      "colors": 37,
+      "regions": 496,
+      "totalArea": 8145600
+    },
+    {
+      "id": "tatli-diyari",
+      "title": "Tatlı Diyarı",
+      "colors": 37,
+      "regions": 413,
       "totalArea": 8145600
     }
   ]

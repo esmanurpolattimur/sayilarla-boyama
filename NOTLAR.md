@@ -19,6 +19,7 @@ Yeni sayfa: `python tools/make_page.py girdi.png --id <id> --title "<başlık>" 
 ## Görseller
 
 - Üç örnek sayfa (`tools/art/gen_samples.py`) bu projede kodla çizildi: Deniz Feneri (12 renk), Dağ Evi (24), Mercan Resifi (37). Referans videodaki çizim kullanılmadı, izlenmedi.
+- Beş zor sayfa (`tools/art/gen_hard.py`, hepsi 37 renk, `--min-area 180`): Tatlı Diyarı, Cadı Kazanı, Ejderha Kalesi, Okuma Köşesi, Çiçek Bahçesi. Kullanıcının gönderdiği boyama sayfalarındaki konulardan esinlenildi, ama çizimler, yerleşim ve detaylar bu projede sıfırdan kodla çizildi; o görsellerden hiçbir şey kopyalanmadı. Sahneler 37 rengin hepsini kullansın diye her sayfaya renkli karolu bir çerçeve eklendi (önce sahnede eksik kalan renkler).
 - Uygulama ikonu `tools/art/gen_icon.py` ile üretildi. Procreate adı, logosu veya ikonu yok.
 - Yazı tipi: sistem yazı tipi (Inter yüklü değilse). Dosya gömülmedi.
 - Sesler dosya değil, Web Audio ile anında sentezleniyor; lisans gerekmiyor.
