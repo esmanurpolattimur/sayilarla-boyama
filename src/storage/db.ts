@@ -61,6 +61,10 @@ const DB_VERSION = 2;
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
+export const DB_BLOCKED_EVENT = "sb-db-blocked";
+export const DB_READY_EVENT = "sb-db-ready";
+export const DB_VERSIONCHANGE_EVENT = "sb-db-versionchange";
+
 export function openDb(factory: IDBFactory = indexedDB): Promise<IDBDatabase> {
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve, reject) => {
@@ -71,7 +75,21 @@ export function openDb(factory: IDBFactory = indexedDB): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains("prefs")) db.createObjectStore("prefs");
       if (!db.objectStoreNames.contains("userPages")) db.createObjectStore("userPages", { keyPath: "id" });
     };
-    req.onsuccess = () => resolve(req.result);
+    // Eski sürüm başka sekmede açıksa yükseltme bekler: kullanıcıya söylenebilsin diye haber ver.
+    req.onblocked = () => {
+      if (typeof window !== "undefined") window.dispatchEvent(new Event(DB_BLOCKED_EVENT));
+    };
+    req.onsuccess = () => {
+      const db = req.result;
+      // Başka sekmede daha yeni bir sürüm yükseltme isterse bağlantıyı bırak, onu bekletme.
+      db.onversionchange = () => {
+        db.close();
+        dbPromise = null;
+        if (typeof window !== "undefined") window.dispatchEvent(new Event(DB_VERSIONCHANGE_EVENT));
+      };
+      if (typeof window !== "undefined") window.dispatchEvent(new Event(DB_READY_EVENT));
+      resolve(db);
+    };
     req.onerror = () => {
       dbPromise = null;
       reject(req.error);

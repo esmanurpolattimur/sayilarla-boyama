@@ -1,7 +1,7 @@
 import { Editor } from "./screens/editor";
 import { Gallery } from "./screens/gallery";
 import { ImportScreen } from "./screens/import";
-import { loadPrefs, type Prefs } from "./storage/db";
+import { DB_BLOCKED_EVENT, DB_READY_EVENT, DB_VERSIONCHANGE_EVENT, loadPrefs, type Prefs } from "./storage/db";
 import { showDialog } from "./ui/dialog";
 
 const app = document.getElementById("app")!;
@@ -46,6 +46,26 @@ async function start(): Promise<void> {
   if (id) await openEditor(id);
   else showGallery();
 }
+
+// Veritabanı yükseltmesi eski sürümün açık olduğu bir sekme/uygulama yüzünden bekliyorsa söyle.
+let blockedNotice: HTMLElement | null = null;
+window.addEventListener(DB_BLOCKED_EVENT, () => {
+  if (blockedNotice) return;
+  blockedNotice = document.createElement("div");
+  blockedNotice.className = "overlay";
+  blockedNotice.innerHTML = `<div class="dialog" role="alertdialog" aria-modal="true"><p>Uygulama güncelleniyor, ama eski sürümü başka bir sekmede ya da ana ekrandaki uygulamada hâlâ açık. Onu kapatınca burası kendiliğinden devam eder.</p></div>`;
+  document.body.appendChild(blockedNotice);
+});
+window.addEventListener(DB_READY_EVENT, () => {
+  blockedNotice?.remove();
+  blockedNotice = null;
+});
+// Başka sekmede yeni sürüm veritabanını yükseltti: bu sekme eski koddur, yenilenmeli.
+window.addEventListener(DB_VERSIONCHANGE_EVENT, () => {
+  void showDialog(document.body, "Uygulama başka bir sekmede güncellendi. Devam etmek için bu sayfayı yenile.", [
+    { label: "Yenile", value: "reload" },
+  ]).then(() => location.reload());
+});
 
 window.addEventListener("error", (e) => console.error("beklenmeyen hata", e.error));
 window.addEventListener("unhandledrejection", (e) => console.error("beklenmeyen hata", e.reason));
