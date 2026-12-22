@@ -75,12 +75,12 @@ Yeni sayfa: `python tools/make_page.py girdi.png --id <id> --title "<başlık>" 
 
 ### Tablette denendi (2026-12-22)
 
-Kullanıcı yayındaki sürümü (GitHub Pages) bir tablette denedi ve her şeyin çalıştığını bildirdi. Cihaz modeli, kalem kullanılıp kullanılmadığı ve aşağıdaki maddelerin hangilerine tek tek bakıldığı belirtilmedi; bu yüzden maddeler ayrı ayrı işaretlenmedi.
+Kullanıcı yayındaki sürümü (GitHub Pages) bir **Android tablette** denedi ve her şeyin çalıştığını bildirdi. Model, kalem kullanılıp kullanılmadığı ve aşağıdaki maddelerin hangilerine tek tek bakıldığı belirtilmedi; bu yüzden maddeler ayrı ayrı işaretlenmedi.
 
 ### Bölüm 12 maddeleri (tek tek doğrulanmadı)
 
 - [ ] iPad Safari + kalem: avuç içi, basınç — **denenmedi**
-- [ ] Android tablet ve telefon — **denenmedi** (masaüstü Chrome'da açılıyor: geçti)
+- [x] Android tablet — kullanıcı denedi, çalışıyor. Android telefon **denenmedi** (masaüstü Chrome'da açılıyor: geçti)
 - [ ] Gerçek dokunmatik jestler (iki parmak kaydır/yakınlaştır/döndür, iki/üç parmak dokunuş, hızlı kıstırma, 80 ms iptal) — **denenmedi**, yalnızca birim testindeki jest matematiği doğrulandı
 - [ ] Çizimde 60 fps hissi — cihazda **denenmedi**
 - [ ] Ekran döndürme — **denenmedi** (pencere boyutu değişimi kod yolu aynı)
