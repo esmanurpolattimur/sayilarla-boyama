@@ -17,7 +17,8 @@ export type LogEntry =
       region: number; // yardımlı modda kırpılan bölge, yoksa -1
       pts: number[]; // x, y, basınç (düz dizi)
     }
-  | { t: "fill"; region: number; color: string; x: number; y: number };
+  | { t: "fill"; region: number; color: string; x: number; y: number }
+  | { t: "clear"; region: number; x: number; y: number }; // silgiyle bölge temizleme
 
 export interface SaveRecord {
   id: string; // sayfa kimliği

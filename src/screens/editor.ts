@@ -156,7 +156,8 @@ export class Editor {
       },
       twoFingerTap: () => this.undo(),
       threeFingerTap: () => this.redo(),
-      longPress: (p) => this.fillAtScreen(p),
+      // silgi seçiliyken basılı tutma bölgeyi temizler, değilse doldurur
+      longPress: (p) => (this.tool === "eraser" ? this.clearAtScreen(p) : this.fillAtScreen(p)),
       penDetected: () => {
         this.opts.prefs.penUsed = true;
         void savePrefs(this.opts.prefs);
@@ -206,12 +207,14 @@ export class Editor {
         this.picker = !this.picker;
         this.sidebar.setPicker(this.picker);
       },
+      eraser: () => this.setTool(this.tool === "eraser" ? "brush" : "eraser"),
       undo: () => this.undo(),
       redo: () => this.redo(),
     });
     this.root.append(this.topbar.el, this.sidebar.el);
     this.sidebar.setLeftHanded(this.opts.prefs.leftHanded);
     this.topbar.setTool(this.tool);
+    this.sidebar.setEraser(this.tool === "eraser");
     if (this.opts.prefs.miniPalette.open) this.toggleMini(true);
   }
 
@@ -258,6 +261,7 @@ export class Editor {
     this.sidebar.sizeSlider.set(this.sizePct);
     this.sidebar.opacitySlider.set(this.opacity);
     this.topbar.setTool(this.tool);
+    this.sidebar.setEraser(this.tool === "eraser");
     this.afterSelection();
     this.updateStatus();
   }
@@ -443,6 +447,39 @@ export class Editor {
     this.requestRender();
   }
 
+  /** Silgi: bölgenin tamamını tek seferde temizler. */
+  private clearAtScreen(p: Pt): void {
+    if (this.input?.isDrawing) return;
+    this.finishFillAnim();
+    const d = this.toDrawing(p);
+    const { width, height, regions } = this.page.json;
+    const id = regionAt(this.page.regionMap, width, height, d.x, d.y);
+    if (id < 0) return;
+    const region = regions[id];
+    const rect = regionRect(region);
+    // boş bölgede geçmişe boş adım ekleme
+    const map = this.page.regionMap;
+    const data = this.surface.data;
+    let painted = false;
+    for (let y = rect.y; y < rect.y + rect.h && !painted; y++) {
+      for (let i = y * width + rect.x, end = i + rect.w; i < end; i++) {
+        if (map[i] === id && data[i * 4 + 3] !== 0) {
+          painted = true;
+          break;
+        }
+      }
+    }
+    if (!painted) {
+      toast(this.root, "Bu bölge zaten boş.");
+      return;
+    }
+    const tiles = this.history.capture(rect);
+    fillRegion(this.surface, map, region, [0, 0, 0, 0]);
+    this.pushSurface(rect);
+    this.commitOp(tiles, { t: "clear", region: id, x: Math.round(d.x), y: Math.round(d.y) }, [rect]);
+    this.requestRender();
+  }
+
   private finishFillAnim(): void {
     if (!this.fillAnim) return;
     this.pushSurface(this.fillAnim.rect);
@@ -535,9 +572,17 @@ export class Editor {
     this.highlight = buildHighlight(this.page, this.selected, this.progress.complete, this.highlight);
   }
 
+  private eraserHintShown = false;
+
   private setTool(t: "brush" | "eraser"): void {
+    const changed = this.tool !== t;
     this.tool = t;
     this.topbar.setTool(t);
+    this.sidebar?.setEraser(t === "eraser");
+    if (changed && t === "eraser" && !this.eraserHintShown) {
+      this.eraserHintShown = true;
+      toast(this.root, "Silgi: çizerek sil ya da bir bölgeye basılı tutarak tamamını temizle.", 3500);
+    }
   }
 
   private nextGap(): void {

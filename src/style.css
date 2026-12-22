@@ -212,6 +212,9 @@ button {
 }
 .sq-btn.active { border-color: var(--accent); color: var(--accent); }
 .sq-btn svg { width: 22px; height: 22px; }
+.sq-btn.eraser-btn { height: 58px; grid-template-rows: auto auto; align-content: center; gap: 2px; }
+.sq-btn.eraser-btn span { font-size: 10.5px; line-height: 1; }
+.sq-btn.eraser-btn.active { background: rgba(74, 163, 255, 0.16); }
 
 .size-preview {
   position: absolute;

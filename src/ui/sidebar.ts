@@ -8,6 +8,7 @@ export interface SidebarHandlers {
   size(pct: number, dragging: boolean): void;
   opacity(pct: number, dragging: boolean): void;
   picker(): void;
+  eraser(): void;
   undo(): void;
   redo(): void;
 }
@@ -83,6 +84,7 @@ export class Sidebar {
   readonly sizeSlider: VSlider;
   readonly opacitySlider: VSlider;
   private pickerBtn: HTMLButtonElement;
+  private eraserBtn: HTMLButtonElement;
   private undoBtn: HTMLButtonElement;
   private redoBtn: HTMLButtonElement;
 
@@ -97,6 +99,13 @@ export class Sidebar {
     this.pickerBtn.setAttribute("aria-label", "Damlalık");
     this.pickerBtn.innerHTML = icons.picker;
     this.pickerBtn.onclick = () => h.picker();
+    this.eraserBtn = document.createElement("button");
+    this.eraserBtn.className = "sq-btn eraser-btn";
+    this.eraserBtn.title = "Silgi: çiz ya da bölgeye basılı tut";
+    this.eraserBtn.setAttribute("aria-label", "Silgi");
+    this.eraserBtn.setAttribute("aria-pressed", "false");
+    this.eraserBtn.innerHTML = `${icons.eraser}<span>Silgi</span>`;
+    this.eraserBtn.onclick = () => h.eraser();
     this.undoBtn = document.createElement("button");
     this.undoBtn.className = "icon-btn";
     this.undoBtn.title = "Geri al";
@@ -109,7 +118,7 @@ export class Sidebar {
     this.redoBtn.setAttribute("aria-label", "Yinele");
     this.redoBtn.innerHTML = icons.redo;
     this.redoBtn.onclick = () => h.redo();
-    el.append(this.sizeSlider.el, this.pickerBtn, this.opacitySlider.el, this.undoBtn, this.redoBtn);
+    el.append(this.sizeSlider.el, this.pickerBtn, this.eraserBtn, this.opacitySlider.el, this.undoBtn, this.redoBtn);
     this.el = el;
   }
 
@@ -120,6 +129,11 @@ export class Sidebar {
 
   setPicker(on: boolean): void {
     this.pickerBtn.classList.toggle("active", on);
+  }
+
+  setEraser(on: boolean): void {
+    this.eraserBtn.classList.toggle("active", on);
+    this.eraserBtn.setAttribute("aria-pressed", String(on));
   }
 
   setUndoRedo(canUndo: boolean, canRedo: boolean): void {

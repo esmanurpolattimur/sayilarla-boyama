@@ -61,12 +61,13 @@ export class OpApplier {
 
   apply(op: LogEntry): void {
     const ctx = this.layer.getContext("2d")!;
-    if (op.t === "fill") {
+    if (op.t === "fill" || op.t === "clear") {
       const r = this.page.json.regions[op.region];
       if (!r) return;
       const rect = regionRect(r);
       const img = ctx.getImageData(rect.x, rect.y, rect.w, rect.h);
-      const [cr, cg, cb] = hexToRgb(op.color);
+      const clear = op.t === "clear";
+      const [cr, cg, cb] = clear ? [0, 0, 0] : hexToRgb(op.color);
       const map = this.page.regionMap;
       const W = this.page.json.width;
       for (let y = 0; y < rect.h; y++) {
@@ -76,7 +77,7 @@ export class OpApplier {
             img.data[p] = cr;
             img.data[p + 1] = cg;
             img.data[p + 2] = cb;
-            img.data[p + 3] = 255;
+            img.data[p + 3] = clear ? 0 : 255;
           }
         }
       }

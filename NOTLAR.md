@@ -70,6 +70,7 @@ Sayfa üretim algoritması tek yerde: `src/pipeline/` (TypeScript). Komut satır
 | Kullanıcı sayfası kimliği | `u-` + zaman + rastgele; IndexedDB `userPages` deposu (sürüm 2). Silme, sayfayı ve boyama kaydını tek işlemde siler |
 | Yatay/kare kâğıt | Kâğıt oranı çizimin yönüne uyar (yatayda yatay A4); çizim + palet sığmazsa kâğıt uzar. Dikey sayfaların düzeni değişmedi |
 | Galeri | "Fotoğraflarım" (ilk kart Fotoğrafını boya, sonra en yeni önce kullanıcı sayfaları), ardından "Hazır sayfalar". Yatay/kare küçük resimler kırpılmadan sığar |
+| Silgi (kullanıcı isteği, 2026-12-22) | Sol panelde "Silgi" yazılı büyük düğme (üst çubuktakiyle eşzamanlı). Silgi seçiliyken bölgeye 400 ms basılı tutmak bölgenin tamamını temizler; günlüğe `clear` işlemi yazılır, tekrar oynatma ve geri alma bunu destekler; boş bölgede geçmişe adım eklenmez |
 | Geliştirme kancası | Yalnızca `npm run dev`'de `window.__editor` (tarayıcı testleri için); üretim derlemesinde yok |
 
 ## Test raporu
