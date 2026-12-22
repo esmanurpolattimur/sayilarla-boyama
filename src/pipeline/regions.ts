@@ -90,25 +90,40 @@ function dt1d(f: Float64Array, n: number, d: Float64Array, v: Int32Array, z: Flo
  */
 export function distanceToBoundary(labels: Int32Array | Uint16Array, w: number, h: number, bmask?: Uint8Array): Float32Array {
   const b = bmask ?? boundaryMask(labels, w, h);
-  const W = w + 2, H = h + 2;
-  const g = new Float64Array(W * H);
-  // sütunlar
-  const m = Math.max(W, H);
-  const f = new Float64Array(m), d = new Float64Array(m), z = new Float64Array(m + 1);
-  const v = new Int32Array(m);
-  for (let x = 0; x < W; x++) {
-    for (let y = 0; y < H; y++) {
-      const inside = x > 0 && y > 0 && x < W - 1 && y < H - 1;
-      f[y] = !inside || b[(y - 1) * w + (x - 1)] ? 0 : Infinity;
-    }
-    dt1d(f, H, d, v, z);
-    for (let y = 0; y < H; y++) g[y * W + x] = d[y];
+  // 1) sütun yönü: kaynaklar ikili (sınır ya da görsel dışı) olduğundan en yakın kaynağa uzaklık
+  //    iki tarama ile bulunur; satır satır ilerlenir (önbellek dostu). Görselin dışı -1 ve h satırındadır.
+  const col = new Float32Array(w * h);
+  for (let x = 0; x < w; x++) col[x] = b[x] ? 0 : 1;
+  for (let y = 1; y < h; y++) {
+    const r = y * w;
+    for (let x = 0; x < w; x++) col[r + x] = b[r + x] ? 0 : col[r - w + x] + 1;
   }
+  for (let x = 0; x < w; x++) {
+    const i = (h - 1) * w + x;
+    if (col[i] > 1) col[i] = 1;
+  }
+  for (let y = h - 2; y >= 0; y--) {
+    const r = y * w;
+    for (let x = 0; x < w; x++) {
+      const v = col[r + w + x] + 1;
+      if (v < col[r + x]) col[r + x] = v;
+    }
+  }
+  // 2) satır yönü: kesin 1B kare uzaklık dönüşümü; satırın iki ucundaki görsel dışı pikseller de kaynak
+  const W = w + 2;
+  const f = new Float64Array(W), d = new Float64Array(W), z = new Float64Array(W + 1);
+  const v = new Int32Array(W);
   const out = new Float32Array(w * h);
-  for (let y = 1; y < H - 1; y++) {
-    for (let x = 0; x < W; x++) f[x] = g[y * W + x];
+  for (let y = 0; y < h; y++) {
+    const r = y * w;
+    f[0] = 0;
+    f[W - 1] = 0;
+    for (let x = 0; x < w; x++) {
+      const c = col[r + x];
+      f[x + 1] = c * c;
+    }
     dt1d(f, W, d, v, z);
-    for (let x = 1; x < W - 1; x++) out[(y - 1) * w + (x - 1)] = Math.sqrt(d[x]);
+    for (let x = 0; x < w; x++) out[r + x] = Math.sqrt(d[x + 1]);
   }
   return out;
 }

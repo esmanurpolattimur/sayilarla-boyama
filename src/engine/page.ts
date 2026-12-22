@@ -1,4 +1,5 @@
 /** Sayfa paketi tipleri ve yükleme. */
+import { getUserPage, isUserPageId } from "../storage/db";
 
 export interface PaletteEntry {
   symbol: string;
@@ -88,6 +89,28 @@ export function decodeRegionBytes(raw: ArrayBuffer, width: number, height: numbe
   return out;
 }
 
+async function decodeRegionsBuffer(bin: ArrayBuffer, json: PageJson): Promise<Uint16Array> {
+  // Sunucu gzip'i Content-Encoding ile zaten açmış olabilir: sihirli baytlara bak.
+  const head = new Uint8Array(bin, 0, 2);
+  const raw = head[0] === 0x1f && head[1] === 0x8b ? await gunzip(bin) : bin;
+  return decodeRegionBytes(raw, json.width, json.height);
+}
+
+/** Kullanıcının fotoğrafından üretilmiş sayfa (IndexedDB). */
+async function loadUserPage(id: string): Promise<LoadedPage> {
+  const rec = await getUserPage(id).catch(() => undefined);
+  if (!rec) throw new PageError("Sayfa bulunamadı.");
+  const json = rec.page;
+  if (json.version !== SUPPORTED_PAGE_VERSION) throw new PageError(`Sayfa sürümü desteklenmiyor (${json.version}).`);
+  try {
+    const [regionMap, lines] = await Promise.all([rec.regions.arrayBuffer().then((b) => decodeRegionsBuffer(b, json)), createImageBitmap(rec.lines)]);
+    return { json, regionMap, lines, rgb: json.palette.map((p) => hexToRgb(p.hex)) };
+  } catch (e) {
+    if (e instanceof PageError) throw e;
+    throw new PageError("Sayfa verisi bozuk.");
+  }
+}
+
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -99,6 +122,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 }
 
 export async function loadPage(id: string): Promise<LoadedPage> {
+  if (isUserPageId(id)) return loadUserPage(id);
   const dir = base() + encodeURIComponent(id) + "/";
   const jres = await fetch(dir + "page.json");
   if (!jres.ok) throw new PageError("Sayfa bulunamadı.");
@@ -113,10 +137,7 @@ export async function loadPage(id: string): Promise<LoadedPage> {
     }),
     loadImage(dir + "lines.png"),
   ]);
-  // Sunucu gzip'i Content-Encoding ile zaten açmış olabilir: sihirli baytlara bak.
-  const head = new Uint8Array(bin, 0, 2);
-  const raw = head[0] === 0x1f && head[1] === 0x8b ? await gunzip(bin) : bin;
-  const regionMap = decodeRegionBytes(raw, json.width, json.height);
+  const regionMap = await decodeRegionsBuffer(bin, json);
   // Açılan sayfayı çevrimdışı için önbelleğe al (SW henüz denetimde değilse de).
   if (typeof caches !== "undefined" && import.meta.env.PROD) {
     const files = ["page.json", "regions.bin", "lines.png", "thumb.png"].map((f) => dir + f);

@@ -1,21 +1,34 @@
 import { Editor } from "./screens/editor";
 import { Gallery } from "./screens/gallery";
+import { ImportScreen } from "./screens/import";
 import { loadPrefs, type Prefs } from "./storage/db";
 import { showDialog } from "./ui/dialog";
 
 const app = document.getElementById("app")!;
 let prefs: Prefs;
 let gallery: Gallery | null = null;
+let importer: ImportScreen | null = null;
 
 function showGallery(): void {
   gallery?.destroy();
-  gallery = new Gallery(app, { open: (id) => void openEditor(id) });
+  importer?.destroy();
+  importer = null;
+  gallery = new Gallery(app, { open: (id) => void openEditor(id), importPhoto: (f) => showImport(f) });
   if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+}
+
+function showImport(file: File): void {
+  gallery?.destroy();
+  gallery = null;
+  importer = new ImportScreen(app, { done: (id) => void openEditor(id), cancel: showGallery });
+  void importer.start(file);
 }
 
 async function openEditor(id: string): Promise<void> {
   gallery?.destroy();
   gallery = null;
+  importer?.destroy();
+  importer = null;
   try {
     await Editor.open(app, { pageId: id, prefs, onExit: showGallery });
     if (location.hash !== `#${id}`) history.replaceState(null, "", `#${encodeURIComponent(id)}`);

@@ -167,7 +167,9 @@ export function majority(cmap: Uint8Array, w: number, h: number, k: number, size
       }
       const own = cmap[y * w + x];
       let best = own, bc = cnt[own];
-      for (let c = 0; c < k; c++) if (cnt[c] > bc) { bc = cnt[c]; best = c; }
+      // pencerenin yarısından fazlası zaten kendi rengiyse başka renk kazanamaz
+      const win = (Math.min(w - 1, x + r) - Math.max(0, x - r) + 1) * (y1 - y0 + 1);
+      if (bc * 2 <= win) for (let c = 0; c < k; c++) if (cnt[c] > bc) { bc = cnt[c]; best = c; }
       out[y * w + x] = best;
     }
   }
@@ -186,4 +188,70 @@ export function resizeNearest(src: Uint8Array, sw: number, sh: number, dw: numbe
     for (let x = 0; x < dw; x++) out[o + x] = src[row + xs[x]];
   }
   return out;
+}
+
+/**
+ * Kenarı koruyan güçlü yumuşatma: domain transform, özyinelemeli süzgeç (Gastal & Oliveira 2011).
+ * Süresi yarıçaptan bağımsızdır (satır/sütun başına ileri-geri geçiş). sigmaS: uzamsal (px),
+ * sigmaR: renk aralığı (0-1 ölçeğinde). Fotoğraflarda kullanılır.
+ */
+export function domainTransform(img: RgbImage, sigmaS: number, sigmaR: number, iterations = 3): RgbImage {
+  const { width: w, height: h, data } = img;
+  const n = w * h;
+  const f = new Float32Array(n * 3);
+  for (let i = 0; i < n * 3; i++) f[i] = data[i] / 255;
+  const ratio = sigmaS / sigmaR;
+  // türevler özgün görselden bir kez hesaplanır
+  const dx = new Float32Array(n); // x ile x-1 arası
+  const dy = new Float32Array(n); // y ile y-1 arası
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (x > 0) {
+        const p = i * 3, q = (i - 1) * 3;
+        dx[i] = 1 + ratio * (Math.abs(f[p] - f[q]) + Math.abs(f[p + 1] - f[q + 1]) + Math.abs(f[p + 2] - f[q + 2]));
+      }
+      if (y > 0) {
+        const p = i * 3, q = (i - w) * 3;
+        dy[i] = 1 + ratio * (Math.abs(f[p] - f[q]) + Math.abs(f[p + 1] - f[q + 1]) + Math.abs(f[p + 2] - f[q + 2]));
+      }
+    }
+  }
+  const vx = new Float32Array(n), vy = new Float32Array(n);
+  for (let it = 0; it < iterations; it++) {
+    const sigmaH = (sigmaS * Math.sqrt(3) * 2 ** (iterations - it - 1)) / Math.sqrt(4 ** iterations - 1);
+    const a = Math.exp(-Math.SQRT2 / sigmaH);
+    for (let i = 0; i < n; i++) {
+      vx[i] = a ** dx[i];
+      vy[i] = a ** dy[i];
+    }
+    // yatay
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      for (let x = 1; x < w; x++) {
+        const i = row + x, v = vx[i], p = i * 3, q = p - 3;
+        f[p] += v * (f[q] - f[p]); f[p + 1] += v * (f[q + 1] - f[p + 1]); f[p + 2] += v * (f[q + 2] - f[p + 2]);
+      }
+      for (let x = w - 2; x >= 0; x--) {
+        const i = row + x, v = vx[i + 1], p = i * 3, q = p + 3;
+        f[p] += v * (f[q] - f[p]); f[p + 1] += v * (f[q + 1] - f[p + 1]); f[p + 2] += v * (f[q + 2] - f[p + 2]);
+      }
+    }
+    // dikey (satır satır ilerleyerek, bellek dostu)
+    for (let y = 1; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x, v = vy[i], p = i * 3, q = p - w * 3;
+        f[p] += v * (f[q] - f[p]); f[p + 1] += v * (f[q + 1] - f[p + 1]); f[p + 2] += v * (f[q + 2] - f[p + 2]);
+      }
+    }
+    for (let y = h - 2; y >= 0; y--) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x, v = vy[i + w], p = i * 3, q = p + w * 3;
+        f[p] += v * (f[q] - f[p]); f[p + 1] += v * (f[q + 1] - f[p + 1]); f[p + 2] += v * (f[q + 2] - f[p + 2]);
+      }
+    }
+  }
+  const out = new Uint8Array(n * 3);
+  for (let i = 0; i < n * 3; i++) out[i] = Math.max(0, Math.min(255, Math.round(f[i] * 255)));
+  return { width: w, height: h, data: out };
 }

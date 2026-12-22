@@ -5,6 +5,8 @@ export const MIN_RADIUS = 4;
 
 export interface MergeResult extends Labels {
   cmap: Uint8Array;
+  /** labels için uzaklık dönüşümü (sınıra uzaklık) */
+  dist: Float32Array;
 }
 
 /**
@@ -25,11 +27,12 @@ export function mergeSmall(
   for (let it = 0; it < 200; it++) {
     const { labels, n } = components(cmap, w, h);
     const area = regionAreas(labels, n);
-    const { max: radius } = regionMax(labels, distanceToBoundary(labels, w, h), n);
+    const dist = distanceToBoundary(labels, w, h);
+    const { max: radius } = regionMax(labels, dist, n);
     const small = new Uint8Array(n);
     let nSmall = 0;
     for (let r = 0; r < n; r++) if (area[r] < minArea || radius[r] < minRadius) { small[r] = 1; nSmall++; }
-    if (nSmall === 0 || n === 1) return { cmap, labels, n };
+    if (nSmall === 0 || n === 1) return { cmap, labels, n, dist };
     // her küçük bölge için en uzun sınırlı komşu (eşitlikte küçük kimlik)
     const best = new Int32Array(n).fill(-1);
     const bestLen = new Int32Array(n);
@@ -61,7 +64,7 @@ export function mergeSmall(
       if (newColor[r] !== regionColor[r]) changed++;
     }
     log(`  tur ${it + 1}: ${n} bölge, ${nSmall} küçük, ${changed} yeniden renklendi`);
-    if (changed === 0) return { cmap, labels, n };
+    if (changed === 0) return { cmap, labels, n, dist };
     for (let i = 0; i < cmap.length; i++) cmap[i] = newColor[labels[i]];
   }
   throw new Error("küçük bölge birleştirme yakınsamadı");

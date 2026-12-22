@@ -61,3 +61,35 @@ export function downloadBlob(blob: Blob, name: string): void {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
+
+/** Tek satırlık metin sorar; vazgeçilirse null. */
+export function promptDialog(parent: HTMLElement, message: string, value: string, ok: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    const ov = document.createElement("div");
+    ov.className = "overlay";
+    const box = document.createElement("form");
+    box.className = "dialog";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    box.innerHTML = `<p></p><input class="text-in" maxlength="60" required/><div class="row">
+      <button type="button" class="secondary">Vazgeç</button><button type="submit"></button></div>`;
+    box.querySelector("p")!.textContent = message;
+    box.querySelector<HTMLButtonElement>("[type=submit]")!.textContent = ok;
+    const input = box.querySelector<HTMLInputElement>("input")!;
+    input.value = value;
+    const close = (v: string | null) => {
+      ov.remove();
+      resolve(v);
+    };
+    box.querySelector<HTMLButtonElement>(".secondary")!.onclick = () => close(null);
+    box.onsubmit = (e) => {
+      e.preventDefault();
+      const v = input.value.trim();
+      if (v) close(v);
+    };
+    ov.appendChild(box);
+    parent.appendChild(ov);
+    input.focus();
+    input.select();
+  });
+}

@@ -1,6 +1,7 @@
 /**
  * Sayfa (kâğıt) düzeni. Birimler çizim pikseli.
- * Kâğıt A4 dikey (1:1.414); çizim üstte, palet çizimin altında, kâğıdın üzerinde.
+ * Kâğıt A4 oranında (dikey çizimde dikey, yatayda yatay); çizim üstte, palet çizimin altında,
+ * kâğıdın üzerinde. Çizim + palet sığmazsa (kare/yatay) kâğıt aşağı uzar.
  */
 export interface PaletteBox {
   index: number;
@@ -30,7 +31,6 @@ export function rowSplit(n: number): [number, number] {
 export function makeLayout(drawW: number, drawH: number, nColors: number): SheetLayout {
   const mx = Math.round(drawW * 0.125);
   const sheetW = drawW + 2 * mx;
-  const sheetH = Math.round(sheetW * A4);
   const drawX = mx;
   const drawY = Math.round(drawW * 0.09);
   const gap = Math.round(drawW * 0.005);
@@ -46,6 +46,10 @@ export function makeLayout(drawW: number, drawH: number, nColors: number): Sheet
       boxes.push({ index: idx++, x: x0 + i * (s + gap), y: top + row * (s + gap), s });
     }
   });
+  const last = boxes[boxes.length - 1];
+  const contentBottom = last ? last.y + last.s : drawY + drawH;
+  const ratio = drawW > drawH ? 1 / A4 : A4;
+  const sheetH = Math.max(Math.round(sheetW * ratio), contentBottom + drawY);
   return { sheetW, sheetH, drawX, drawY, drawW, drawH, boxes };
 }
 

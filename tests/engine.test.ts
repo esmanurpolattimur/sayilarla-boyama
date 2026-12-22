@@ -271,6 +271,17 @@ describe("düzen ve görünüm", () => {
     expect(boxAt(L, 0, 0)).toBe(-1);
   });
 
+  it("yatay ve kare çizimde kâğıt yönü uyar, palet kâğıda sığar", () => {
+    for (const [w, h] of [[3394, 2400], [2400, 2400]]) {
+      const L = makeLayout(w, h, 37);
+      const last = L.boxes[36];
+      expect(last.y + last.s).toBeLessThan(L.sheetH);
+      expect(L.drawY + L.drawH).toBeLessThan(L.boxes[0].y);
+    }
+    const land = makeLayout(3394, 2400, 24);
+    expect(land.sheetW).toBeGreaterThan(land.sheetH * 0.9); // dikey A4 değil
+  });
+
   it("yazı rengi: açıkta koyu, koyuda beyaz", () => {
     expect(textColorFor("#FFFFFF")).toBe("#2A2A2A");
     expect(textColorFor("#FFD93B")).toBe("#2A2A2A");

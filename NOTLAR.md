@@ -58,13 +58,25 @@ Sayfa üretim algoritması tek yerde: `src/pipeline/` (TypeScript). Komut satır
 | Service worker | `sw.js` derlemede sürüm ve dosya listesi gömülerek üretilir (`sw/sw.template.js`). Kabuk kurulumda, sayfa paketleri açıldıkça önbelleğe girer. Önbellek eşleşmesinde `ignoreVary` kullanılır (aksi hâlde `Vary: Origin` yüzünden çevrimdışı JS gelmiyordu) |
 | Dokunma hedefleri | Tüm düğmeler ≥ 44 × 44 px |
 | Mini palet ve sonraki boşluk düğmeleri | Üst çubukta (konumları dosyada belirtilmemişti) |
+| **Fotoğraf (4A):** yumuşatma | Hazır sayfalarda bilateral, fotoğraflarda **domain transform** (Gastal & Oliveira, özyinelemeli, 3 tur). Bilateral 1697 px'de ~11 sn sürüyordu, bu ~0,6 sn. Ayrıntı a (0-100) → s = 1 − a/100; sigmaS = (12 + 36s) × uzun kenar / 1697, sigmaR = 0,12 + 0,33s. Varsayılan ayrıntı %50 |
+| Fotoğraf: CLAHE | Lab'da yalnızca L, 8 × 8 karo, clipLimit 1,5 (OpenCV tanımı); a, b değişmez |
+| Fotoğraf: palet ağırlığı | K-means örneklemesinde ağırlık 1 + min(C, 80)/20 (gri 1, çok doygun 5); atamada ağırlık yok. Önizleme ve tam sayfa aynı K-means ayarı: 60 000 örnek, 2 başlangıç, tohum 0 |
+| Fotoğraf: ince bölge eşiği | Asıl sayfada 4 px; küçük kopyalarda (1697 px çalışma, 600 px önizleme) uzun kenarla orantılı küçülür (en az 1 px). Aksi hâlde önizlemede Zor, Orta'dan az bölge veriyordu |
+| Fotoğraf: bölge sınırı | Sınır kontrolü çalışma kopyasında yapılır (min. alan ×1,3, en fazla 8 kez); son bölge sayısı tam boyda birleştirme sonrası biraz değişebilir |
+| Fotoğraf: varsayılanlar | Zorluk Orta; yön fotoğrafın oranından (fark < %8 ise kare); başlık "Fotoğrafım · <gün ay>" (galeriden yeniden adlandırılır) |
+| Fotoğraf: açılış | `<img>` ile çözülür (tarayıcı EXIF yönünü uygular), hemen uzun kenarı 2400 px'e küçültülür, özgün görüntü bırakılır. Kırpmada yakınlaştırma en fazla 8x |
+| Fotoğraf: iptal | Worker `terminate()` edilir; sonuç hiçbir yere yazılmaz. Her iş yeni worker'da çalışır |
+| Fotoğraf: worker | `?worker&inline` ile pakete gömülü (blob URL); fotoğraf işlenirken sunucudan dosya bile çekilmez, çevrimdışı da çalışır. Paket 63 → 100 kB |
+| Kullanıcı sayfası kimliği | `u-` + zaman + rastgele; IndexedDB `userPages` deposu (sürüm 2). Silme, sayfayı ve boyama kaydını tek işlemde siler |
+| Yatay/kare kâğıt | Kâğıt oranı çizimin yönüne uyar (yatayda yatay A4); çizim + palet sığmazsa kâğıt uzar. Dikey sayfaların düzeni değişmedi |
+| Galeri | "Fotoğraflarım" (ilk kart Fotoğrafını boya, sonra en yeni önce kullanıcı sayfaları), ardından "Hazır sayfalar". Yatay/kare küçük resimler kırpılmadan sığar |
 | Geliştirme kancası | Yalnızca `npm run dev`'de `window.__editor` (tarayıcı testleri için); üretim derlemesinde yok |
 
 ## Test raporu
 
 ### Otomatik
 
-- `tests/pipeline.test.ts` (vitest, 17 test): tam boyutta iki komut satırı çalıştırmasında `page.json` ve `regions.bin` bayt bayt aynı; sembol ve kontrol noktaları kendi bölgesinde; min-area ve ince bölge kalmıyor; komşu bölgeler farklı renkte; yakın renk birleştirme; kayıt imzası; `index.json`'daki 8 sayfanın her biri geçerli ve 12/24/37 renkli sayfa var.
+- `tests/pipeline.test.ts` (vitest, 22 test), fotoğraf kipi dahil (sentetik gürültülü/gradyanlı girdi, büyütme + 7×7 çoğunluk süzgeci + bölge sınırı): paket bölüm 4 denetimlerinin aynısını geçiyor, deterministik, sınır aşılınca min. alan büyüyor, zorluk tablosu. Ayrıca tam boyutta iki komut satırı çalıştırmasında `page.json` ve `regions.bin` bayt bayt aynı; sembol ve kontrol noktaları kendi bölgesinde; min-area ve ince bölge kalmıyor; komşu bölgeler farklı renkte; yakın renk birleştirme; kayıt imzası; `index.json`'daki 8 sayfanın her biri geçerli ve 12/24/37 renkli sayfa var.
 - `tests/engine.test.ts` (vitest, 19 test): bölge haritası çözümü ve page.json tutarlılığı (3 sayfa), doldurmada sızıntı yok (25 rastgele bölge, tüm pikseller denetlendi), 50 işlem geri al + yinele sonrası görüntü özeti aynı, yinele yığını temizlenmesi, bellek sınırı, ilerleme (%95 kuralı, tolerans 6, alfa 250, boş katmanda beyazlar tamam değil, %100 yalnızca hepsi tamamsa, silince düşme), palet düzeni, jest matematiği, yakınlaştırma sınırları.
 
 ### Masaüstü Chrome'da elle denendi (Windows, fare)
@@ -75,6 +87,21 @@ Sayfa üretim algoritması tek yerde: `src/pipeline/` (TypeScript). Komut satır
 - Yardımlı modda yanlış renkle doldurma reddedildi ve doğru kutu parladı; silgi tamamlanmayı geri aldı.
 - Üretim derlemesi: service worker etkin; sunucu kapatılınca daha önce açılmış sayfa önbellekten açıldı.
 - 1991 bölgeli stres sayfası açıldı (yayından kaldırıldı; yeniden üretmek için: `python tools/art/gen_stress.py` ve `npx tsx tools/make-page.ts ... --colors 30`); sığdırılmış görünümde kare ~3 ms, yakın görünümde ilk kare 318 ms (ilk GPU yüklemesi), sonrası ~6 ms (yalnızca CPU tarafı ölçüldü).
+
+### Aşama 7: Fotoğrafını boya (2026-12-22, masaüstü Chrome + Node)
+
+Test seti (Wikimedia Commons, serbest lisans; yalnızca yerelde, repoda değil): portre (Mae Carol Jemison, kamu malı), manzara (Zagedan Lakes, CC BY 4.0), evcil hayvan (Cat November 2010-1a, CC BY-SA 3.0), yemek (Vegetarian Pizza, CC BY-SA 4.0), gece (Galata Tower at night, CC BY-SA 4.0).
+
+- **Ana konu boş sayfada tanınıyor:** 5/5 (orta ve zor, ayrıntı %50; görsellere bakılarak). Astronot (yüz, kask), dağ + göl, pizza tabağı, Galata Kulesi açık. **Kedi en zayıfı:** siluet ve kulaklar seçiliyor ama bulanık arka plandaki yumuşak geçişler halka halka kontura dönüşüyor; renkli hâlde net.
+- **Bölge sayıları** (tam sayfa, ayrıntı %50): Kolay 150-297, Orta 373-698, Zor 886-1325. Hiçbiri üst sınırı aşmıyor; sade fotoğraf alt sınırın altında kalabiliyor (dosyaya göre normal).
+- **Bölüm 4 otomatik testleri:** fotoğraf paketi aynı denetimleri geçiyor (yukarıda).
+- **Ağ:** üretim derlemesinde önizleme ve tam sayfa boyunca ağ listesi boş; tek istek, sayfa editöre geçip adres değişince tarayıcının yeniden çektiği favicon (`icons/icon-192.png`). Not: DevTools ağ izlemesi açıkken worker'lar çok yavaşlıyor (hata ayıklayıcı her worker'a bağlanıyor); ölçümler izleme kapalıyken alındı.
+- **Süre (masaüstü, makinede başka işler de çalışırken, dalgalı):** önizleme 0,8-4,3 sn (çoğu 1-2,5 sn), tam sayfa 3,4-10 sn (Node) / 7,3 sn (Chrome, gece/orta, editör açılışı dahil); ana iş parçacığında en uzun takılma 113 ms. **iPad'de ölçülmedi** (hedef: önizleme < 3 sn, tam sayfa < 20 sn).
+- **İptal:** tam sayfa sürerken İptal → 12 sn sonra IndexedDB'de sayfa yok, ekran yerinde.
+- Kırp (dikey/yatay/kare, sürükle, tekerlekle yakınlaştır, 90° döndür), zorluk, boyanmış/boş geçişi, palet + renk/bölge sayısı, renk ve ayrıntı kaydırıcıları: çalışıyor. Yeni ayar süren önizlemeyi iptal ediyor.
+- Kayıt: yatay sayfa editörde doğru düzende açıldı; doldurulup sekme yenilenince %5 ve boyama yerinde; galeride "Fotoğraflarım" altında; yeniden adlandır ve sil (onaylı) çalışıyor, silince sayfa ve boyama kaydı birlikte gidiyor.
+- Desteklenmeyen dosya → "Bu biçim desteklenmiyor, JPG veya PNG dene." Kısa kenarı < 600 px → uyarı, devam ediliyor. EXIF Orientation=6 ile yan saklanmış fotoğraf dik açıldı ve yönü "Dikey" seçildi.
+- Gerçek HEIC dosyası ve "depolama dolu" durumu **denenmedi** (kod yolu: `QuotaExceededError` → "Cihazda yer kalmadı, sayfa kaydedilmedi").
 
 ### Tablette denendi (2026-12-22)
 
@@ -92,9 +119,13 @@ Kullanıcı yayındaki sürümü (GitHub Pages) bir **Android tablette** denedi 
 - [ ] 20 dakika boyamada bellek — **denenmedi** (geri alma 150 MB ile sınırlı)
 - [ ] Uçak modu — gerçek cihazda **denenmedi**; sunucuyu kapatarak masaüstünde geçti
 - [ ] Video dışa aktarma dosyasının oynatılması ve PNG indirme — indirme tetiklenmedi; PNG kaynağı 2400 × 3394 doğrulandı
-- [x] Sayfaların hiçbiri referans videodaki çizimin kopyası değil
+- [x] Yan çekilmiş telefon fotoğrafı doğru yönde açılıyor — masaüstü Chrome'da EXIF Orientation=6 ile denendi; gerçek telefon fotoğrafıyla **denenmedi**
+- [x] Fotoğraftan üretilen sayfa uygulama kapatılıp açılınca duruyor — masaüstü Chrome'da sekme yenilenerek denendi
+- [x] Hazır sayfaların hiçbiri referans videodaki çizimin kopyası değil
 
 ## Bilinen eksikler / riskler
 
 - `DecompressionStream` gerekiyor (Safari 16.4+, Chrome 80+). Daha eski tarayıcılarda sayfa açılmaz.
+- Fotoğraf işleme `OffscreenCanvas` ve `CompressionStream` ister (Safari 16.4+).
+- Tam sayfa fotoğraf işleme 8 milyon piksellik ara diziler kullanır (~200 MB tepe); eski iPad'lerde bellek yetmeyebilir, denenmeli.
 - iOS'ta büyük canvas bellek sınırı: 2400 × 3394 boya + geçici çizgi tuvali (~65 MB). Eski iPad'lerde denenmeli.

@@ -1,7 +1,9 @@
 /**
  * IndexedDB kaydı. Sunucu ve hesap yok.
- * saves: sayfa başına boyama durumu; prefs: genel ayarlar.
+ * saves: sayfa başına boyama durumu; prefs: genel ayarlar;
+ * userPages: kullanıcının fotoğraflarından üretilen sayfa paketleri (fotoğrafın kendisi saklanmaz).
  */
+import type { PageJson } from "../engine/page";
 export const SAVE_FORMAT = 1;
 
 export type LogEntry =
@@ -54,7 +56,7 @@ export const DEFAULT_PREFS: Prefs = {
 };
 
 const DB_NAME = "sayilarla-boyama";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -66,6 +68,7 @@ export function openDb(factory: IDBFactory = indexedDB): Promise<IDBDatabase> {
       const db = req.result;
       if (!db.objectStoreNames.contains("saves")) db.createObjectStore("saves", { keyPath: "id" });
       if (!db.objectStoreNames.contains("prefs")) db.createObjectStore("prefs");
+      if (!db.objectStoreNames.contains("userPages")) db.createObjectStore("userPages", { keyPath: "id" });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => {
@@ -155,4 +158,78 @@ export async function loadPrefs(): Promise<Prefs> {
 
 export function savePrefs(p: Prefs): Promise<IDBValidKey> {
   return tx("prefs", "readwrite", (s) => s.put(p, "prefs"));
+}
+
+// ------------------------------------------------------------------ kullanıcı sayfaları
+
+export interface UserPageRecord {
+  id: string; // "u-" ile başlar
+  page: PageJson;
+  regions: Blob; // gzip'li little-endian Uint16
+  lines: Blob; // PNG
+  thumb: Blob; // PNG
+  createdAt: number;
+}
+
+export const USER_PAGE_PREFIX = "u-";
+
+export function isUserPageId(id: string): boolean {
+  return id.startsWith(USER_PAGE_PREFIX);
+}
+
+export function newUserPageId(): string {
+  return USER_PAGE_PREFIX + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+/** Depolama dolu: sayfa kaydedilmedi. */
+export class StorageFullError extends Error {}
+
+function isQuota(e: unknown): boolean {
+  const n = (e as { name?: string } | null)?.name;
+  return n === "QuotaExceededError" || n === "NS_ERROR_DOM_QUOTA_REACHED";
+}
+
+export async function putUserPage(rec: UserPageRecord): Promise<void> {
+  try {
+    await tx("userPages", "readwrite", (s) => s.put(rec));
+  } catch (e) {
+    if (isQuota(e)) throw new StorageFullError("Cihazda yer kalmadı.");
+    throw e;
+  }
+}
+
+export async function getUserPage(id: string): Promise<UserPageRecord | undefined> {
+  return (await tx("userPages", "readonly", (s) => s.get(id))) as UserPageRecord | undefined;
+}
+
+/** En yeni önce. */
+export async function listUserPages(): Promise<UserPageRecord[]> {
+  try {
+    const all = (await tx("userPages", "readonly", (s) => s.getAll())) as UserPageRecord[];
+    return all.filter((r) => r && r.page && r.id).sort((a, b) => b.createdAt - a.createdAt);
+  } catch {
+    return [];
+  }
+}
+
+export async function renameUserPage(id: string, title: string): Promise<void> {
+  const rec = await getUserPage(id);
+  if (!rec) return;
+  rec.page = { ...rec.page, title };
+  await putUserPage(rec);
+}
+
+/** Sayfayı ve ona ait bütün verileri (boyama kaydı dahil) tek işlemde siler. */
+export function deleteUserPage(id: string): Promise<void> {
+  return openDb().then(
+    (db) =>
+      new Promise<void>((resolve, reject) => {
+        const t = db.transaction(["userPages", "saves"], "readwrite");
+        t.objectStore("userPages").delete(id);
+        t.objectStore("saves").delete(id);
+        t.oncomplete = () => resolve();
+        t.onerror = () => reject(t.error);
+        t.onabort = () => reject(t.error);
+      }),
+  );
 }

@@ -190,3 +190,60 @@ describe("kayıt imzası", () => {
     expect(pageSignature(other.page)).not.toBe(a);
   });
 });
+
+/** Fotoğrafa benzer girdi: yumuşak gradyan + gürültü + birkaç şekil. */
+function photoLike(seed = 11, w = 300, h = 424): RgbImage {
+  const R = rng(seed);
+  const img = synthetic(seed, w, h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const p = (y * w + x) * 3;
+      for (let c = 0; c < 3; c++) {
+        const v = img.data[p + c] * 0.7 + (x / w) * 50 + (y / h) * 30 * c + (R() - 0.5) * 40;
+        img.data[p + c] = Math.max(0, Math.min(255, Math.round(v)));
+      }
+    }
+  return img;
+}
+
+describe("fotoğraftan sayfa (bölüm 4A)", () => {
+  const opts = (detail: number, maxRegions: number) => ({
+    id: "foto",
+    title: "Foto",
+    colors: 12,
+    minArea: 400,
+    photo: { detail, outWidth: 600, outHeight: 848, maxRegions, fullLong: 848 },
+    sampleCount: 20000,
+    nInit: 2,
+  });
+
+  it("paket bölüm 4'teki denetimlerin aynısını geçer (tam boya büyütme + çoğunluk süzgeci dahil)", () => {
+    const res = buildPage(photoLike(), opts(50, 300));
+    expect([res.page.width, res.page.height]).toEqual([600, 848]);
+    checkPackage(res.page, res.labels, res.minArea);
+    const { max } = regionMax(res.labels, distanceToBoundary(res.labels, 600, 848), res.page.regions.length);
+    expect(Math.min(...max)).toBeGreaterThanOrEqual(MIN_RADIUS);
+  });
+
+  it("deterministik", () => {
+    const a = buildPage(photoLike(4), opts(30, 300));
+    const b = buildPage(photoLike(4), opts(30, 300));
+    expect(JSON.stringify(a.page)).toBe(JSON.stringify(b.page));
+  });
+
+  it("bölge sayısı üst sınırı aşılırsa min. alan büyür (en fazla 8 kez)", () => {
+    const free = buildPage(photoLike(), opts(100, 100000));
+    const limited = buildPage(photoLike(), opts(100, 20));
+    expect(limited.minArea).toBeGreaterThan(free.minArea);
+    expect(limited.minArea).toBeLessThanOrEqual(Math.ceil(400 * 1.3 ** 8));
+    expect(limited.page.regions.length).toBeLessThanOrEqual(free.page.regions.length);
+  });
+
+  it("zorluk tablosu ve çıktı boyutları", async () => {
+    const { DIFFICULTIES, OUT_SIZES, scaledSize } = await import("../src/pipeline/photo");
+    expect(DIFFICULTIES.map((d) => [d.colors, d.minArea, d.maxRegions])).toEqual([[12, 1500, 300], [24, 600, 800], [37, 250, 1500]]);
+    expect(OUT_SIZES.landscape).toEqual([3394, 2400]);
+    expect(scaledSize("portrait", 1697)).toEqual([1200, 1697]);
+    expect(scaledSize("square", 600)).toEqual([600, 600]);
+  });
+});
