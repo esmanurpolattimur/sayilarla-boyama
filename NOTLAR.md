@@ -73,7 +73,11 @@ Yeni sayfa: `python tools/make_page.py girdi.png --id <id> --title "<başlık>" 
 - Üretim derlemesi: service worker etkin; sunucu kapatılınca daha önce açılmış sayfa önbellekten açıldı.
 - 1991 bölgeli stres sayfası açıldı (yayından kaldırıldı; yeniden üretmek için: `python tools/art/gen_stress.py` ve `make_page.py ... --colors 30`); sığdırılmış görünümde kare ~3 ms, yakın görünümde ilk kare 318 ms (ilk GPU yüklemesi), sonrası ~6 ms (yalnızca CPU tarafı ölçüldü).
 
-### Denenmedi (cihaz yok) — Bölüm 12
+### Tablette denendi (2026-12-22)
+
+Kullanıcı yayındaki sürümü (GitHub Pages) bir tablette denedi ve her şeyin çalıştığını bildirdi. Cihaz modeli, kalem kullanılıp kullanılmadığı ve aşağıdaki maddelerin hangilerine tek tek bakıldığı belirtilmedi; bu yüzden maddeler ayrı ayrı işaretlenmedi.
+
+### Bölüm 12 maddeleri (tek tek doğrulanmadı)
 
 - [ ] iPad Safari + kalem: avuç içi, basınç — **denenmedi**
 - [ ] Android tablet ve telefon — **denenmedi** (masaüstü Chrome'da açılıyor: geçti)
