@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+<title>Kalem testi (geçici)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #2b2b2d; color: #eee; font: 16px system-ui, sans-serif; overflow: hidden; }
+  #info { position: fixed; top: 0; left: 0; right: 0; padding: 12px 16px; background: #1c1c1e; line-height: 1.6; z-index: 1; }
+  #info b { color: #fff; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+</style>
+</head>
+<body>
+<div id="info">Kalemle aşağıya hafif ve sert bastırarak çiz.<br />
+  Tür: <b id="t">-</b> · Basınç: <b id="p">-</b> · Bu çizgide en az / en çok: <b id="mm">-</b> · Farklı değer sayısı: <b id="n">-</b></div>
+<canvas id="c"></canvas>
+<script>
+  const c = document.getElementById("c");
+  const ctx = c.getContext("2d");
+  const dpr = devicePixelRatio || 1;
+  const fit = () => { c.width = innerWidth * dpr; c.height = innerHeight * dpr; ctx.scale(dpr, dpr); };
+  fit(); addEventListener("resize", fit);
+  let last = null, min = 1, max = 0, seen = new Set();
+  const show = (e) => {
+    document.getElementById("t").textContent = e.pointerType;
+    document.getElementById("p").textContent = e.pressure.toFixed(3);
+    min = Math.min(min, e.pressure); max = Math.max(max, e.pressure); seen.add(e.pressure.toFixed(3));
+    document.getElementById("mm").textContent = min.toFixed(3) + " / " + max.toFixed(3);
+    document.getElementById("n").textContent = seen.size;
+  };
+  c.addEventListener("pointerdown", (e) => { c.setPointerCapture(e.pointerId); last = e; min = 1; max = 0; seen = new Set(); show(e); });
+  c.addEventListener("pointermove", (e) => {
+    if (!last) return;
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ev of (evs.length ? evs : [e])) {
+      ctx.strokeStyle = "#fff"; ctx.lineCap = "round";
+      ctx.lineWidth = 2 + 40 * ev.pressure; // basınç burada abartılı gösteriliyor
+      ctx.beginPath(); ctx.moveTo(last.clientX, last.clientY); ctx.lineTo(ev.clientX, ev.clientY); ctx.stroke();
+      last = ev; show(ev);
+    }
+  });
+  const end = () => { last = null; };
+  c.addEventListener("pointerup", end); c.addEventListener("pointercancel", end);
+</script>
+</body>
+</html>

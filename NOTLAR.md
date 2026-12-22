@@ -79,6 +79,8 @@ Kullanıcı yayındaki sürümü (GitHub Pages) bir **Android tablette** denedi 
 
 ### Bölüm 12 maddeleri (tek tek doğrulanmadı)
 
+- [x] Android tablet + kalem: kalem algılanıyor, sonra tek parmak kaydırıyor; avuç içi leke bırakmıyor (kullanıcı denedi)
+- [ ] Android tablet + kalem: **basınç çizgi kalınlığını değiştirmiyor** (kullanıcı bildirdi) — nedeni araştırılıyor, geçici `kalem-testi.html` ile ham değerler okunacak
 - [ ] iPad Safari + kalem: avuç içi, basınç — **denenmedi**
 - [x] Android tablet — kullanıcı denedi, çalışıyor. Android telefon **denenmedi** (masaüstü Chrome'da açılıyor: geçti)
 - [ ] Gerçek dokunmatik jestler (iki parmak kaydır/yakınlaştır/döndür, iki/üç parmak dokunuş, hızlı kıstırma, 80 ms iptal) — **denenmedi**, yalnızca birim testindeki jest matematiği doğrulandı
