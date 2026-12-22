@@ -6,15 +6,15 @@ Talimat dosyasında olmayan ya da belirsiz kalan ayrıntılarda seçilen en basi
 
 ```
 npm install
-pip install numpy opencv-python scikit-image scikit-learn pillow pytest
 npm run dev            # http://localhost:5173 (yerel ağdan iPad ile de açılır: --host)
 npm run build          # dist/ (PWA, service worker dahil)
-npm test               # birim testleri (vitest)
-python -m pytest tools/tests -q   # sayfa aracı testleri
-npm run pages          # örnek görselleri ve 3 sayfayı yeniden üretir
+npm test               # birim testleri (vitest): motor + sayfa üretim çekirdeği
+npm run pages          # 8 örnek sayfayı tools/art/out/*.png'den yeniden üretir
 ```
 
-Yeni sayfa: `python tools/make_page.py girdi.png --id <id> --title "<başlık>" --colors 24 --min-area 180`
+Yeni sayfa: `npx tsx tools/make-page.ts girdi.png --id <id> --title "<başlık>" --colors 24 --min-area 180`
+
+Sayfa üretim algoritması tek yerde: `src/pipeline/` (TypeScript). Komut satırı (`tools/make-page.ts`, görsel okuma/yazma `sharp`) ve uygulamadaki Web Worker aynı kodu çağırır. Eski Python aracı (`make_page.py`) kaldırıldı; aynı 8 girdide bölge ve renk sayıları birebir aynı çıktı. `tools/art/*.py` yalnızca örnek **girdi** görsellerini çizer (Pillow), üretim hattının parçası değildir; çıktıları repoda durduğu için `npm run pages` Python gerektirmez.
 
 ## Görseller
 
@@ -28,14 +28,16 @@ Yeni sayfa: `python tools/make_page.py girdi.png --id <id> --title "<başlık>" 
 
 | Konu | Seçim |
 |---|---|
-| Yumuşatma | `cv2.bilateralFilter(d=9, sigmaColor=40, sigmaSpace=7)` |
-| K-means | 120 000 piksel örnek, `n_init=4`, `random_state=0`; atama en yakın merkez |
+| Yumuşatma | Bilateral süzgeç, OpenCV tanımıyla (dairesel pencere d=9, renk farkı = kanal farkları toplamı, reflect101 kenar), sigmaColor=40, sigmaSpace=7 |
+| K-means | Lab, 120 000 piksel örnek (Floyd, mulberry32 tohum 0), k-means++ ile 4 başlangıç, en düşük hata seçilir; durma: merkez kayması ≤ 1e-4 × varyans × k; atama en yakın merkez |
 | İnce bölge ölçütü | "İç çember yarıçapı" = bölge içinde en yakın sınır pikseline (görsel kenarı dahil) uzaklığın en büyüğü |
-| Küçük bölge birleştirme | Her turda küçük bölge, en uzun ortak sınırlı komşunun rengini alır; döngü olmasın diye yalnızca daha büyük komşuya katılır, zincirler köke izlenir |
+| Küçük bölge birleştirme | Her turda küçük bölge, en uzun ortak sınırlı komşunun rengini alır; döngü olmasın diye yalnızca küçük olmayan ya da kendinden büyük komşuya katılır, zincirler köke izlenir |
+| Uzaklık dönüşümü | Kesin Öklid (Felzenszwalb), görselin dışı sınır sayılır |
+| Kontur yumuşatma | Sınır maskesi, Gauss σ=0,6 (7 tap); alfa = max(0,85·sınır, 1,6·bulanık) |
+| Kayıt ve yeniden üretilen sayfa | Kayıtta bölge yapısının imzası (`pageSig`) tutulur. Sayfa yeniden üretilip imza değişirse boyama korunur, tekrar günlüğü sıfırlanır ve kullanıcıya söylenir (günlükteki bölge kimlikleri artık geçersiz) |
 | Bölge kimlikleri | Satır sırasında ilk görüldüğü piksele göre 0'dan |
 | Kontrol noktaları | Sınırdan ≥3 px uzak (aradaki boşluk ≥2 px) pikseller arasından, bölge kimliğiyle tohumlanmış rastgele 64 nokta |
 | Renk sırası | LCh gruplarıyla: beyazlar → maviler (açıktan koyuya) → mor/pembe/bordo/kırmızı/turuncu/sarı → toprak → yeşil/petrol → koyu kahve → siyaha yakın/gri → lacivert → soluk tonlar (soluk mor, ten) |
-| Fotoğraf uyarısı | 3x3 komşuluğu düz olmayan piksel oranı > %50 |
 | Kâğıt düzeni | Kâğıt genişliği = çizim + 2 × %12,5 kenar; yükseklik × 1,414. Palet kutusu 115 px, aralık 12 px (2400 px çizimde) |
 | 12x yakınlaştırma | 12 ekran pikseli / çizim pikseli olarak yorumlandı (sığdırma ölçeğinin 12 katı değil) |
 | Hızlı kıstırma | < 350 ms ve parmak arası mesafe başlangıcın < %60'ı |
@@ -62,7 +64,7 @@ Yeni sayfa: `python tools/make_page.py girdi.png --id <id> --title "<başlık>" 
 
 ### Otomatik
 
-- `tools/tests` (pytest, 10 test): tam boyutta iki çalıştırmada `page.json` ve `regions.bin` bayt bayt aynı; sembol ve kontrol noktaları kendi bölgesinde; min-area ve ince bölge kalmıyor; komşu bölgeler farklı renkte; 3 sayfa (12/24/37 renk) geçerli.
+- `tests/pipeline.test.ts` (vitest, 17 test): tam boyutta iki komut satırı çalıştırmasında `page.json` ve `regions.bin` bayt bayt aynı; sembol ve kontrol noktaları kendi bölgesinde; min-area ve ince bölge kalmıyor; komşu bölgeler farklı renkte; yakın renk birleştirme; kayıt imzası; `index.json`'daki 8 sayfanın her biri geçerli ve 12/24/37 renkli sayfa var.
 - `tests/engine.test.ts` (vitest, 19 test): bölge haritası çözümü ve page.json tutarlılığı (3 sayfa), doldurmada sızıntı yok (25 rastgele bölge, tüm pikseller denetlendi), 50 işlem geri al + yinele sonrası görüntü özeti aynı, yinele yığını temizlenmesi, bellek sınırı, ilerleme (%95 kuralı, tolerans 6, alfa 250, boş katmanda beyazlar tamam değil, %100 yalnızca hepsi tamamsa, silince düşme), palet düzeni, jest matematiği, yakınlaştırma sınırları.
 
 ### Masaüstü Chrome'da elle denendi (Windows, fare)
@@ -72,7 +74,7 @@ Yeni sayfa: `python tools/make_page.py girdi.png --id <id> --title "<başlık>" 
 - Kolay sayfanın tüm bölgeleri dolunca %100 tam son bölgede geldi; çizgiler/semboller/palet söndü, "Tekrar izle / Görseli kaydet / Galeri" çıktı; tekrar oynatma çalıştı, "Videoyu kaydet" düğmesi göründü.
 - Yardımlı modda yanlış renkle doldurma reddedildi ve doğru kutu parladı; silgi tamamlanmayı geri aldı.
 - Üretim derlemesi: service worker etkin; sunucu kapatılınca daha önce açılmış sayfa önbellekten açıldı.
-- 1991 bölgeli stres sayfası açıldı (yayından kaldırıldı; yeniden üretmek için: `python tools/art/gen_stress.py` ve `make_page.py ... --colors 30`); sığdırılmış görünümde kare ~3 ms, yakın görünümde ilk kare 318 ms (ilk GPU yüklemesi), sonrası ~6 ms (yalnızca CPU tarafı ölçüldü).
+- 1991 bölgeli stres sayfası açıldı (yayından kaldırıldı; yeniden üretmek için: `python tools/art/gen_stress.py` ve `npx tsx tools/make-page.ts ... --colors 30`); sığdırılmış görünümde kare ~3 ms, yakın görünümde ilk kare 318 ms (ilk GPU yüklemesi), sonrası ~6 ms (yalnızca CPU tarafı ölçüldü).
 
 ### Tablette denendi (2026-12-22)
 

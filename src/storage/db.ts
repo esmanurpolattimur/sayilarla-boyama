@@ -21,6 +21,8 @@ export interface SaveRecord {
   id: string; // sayfa kimliği
   format: number;
   pageVersion: number;
+  /** sayfanın bölge yapısının imzası (pageSignature); sayfa yeniden üretilince değişir */
+  pageSig?: string;
   paint: Blob; // PNG
   thumb: Blob | null;
   completed: number[];
@@ -88,6 +90,24 @@ function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) 
 }
 
 export class SaveError extends Error {}
+
+/** Bölge yapısının kısa imzası: kayıttaki bölge kimlikleri bu sayfaya ait mi? */
+export function pageSignature(page: { width: number; height: number; regions: { area: number; bbox: number[]; color: number }[] }): string {
+  let h = 0x811c9dc5;
+  const mix = (v: number) => {
+    h = Math.imul(h ^ (v & 0xffff), 16777619);
+    h = Math.imul(h ^ (v >>> 16), 16777619);
+  };
+  mix(page.width);
+  mix(page.height);
+  mix(page.regions.length);
+  for (const r of page.regions) {
+    mix(r.area);
+    mix(r.color);
+    for (const b of r.bbox) mix(b);
+  }
+  return (h >>> 0).toString(36);
+}
 
 /** Kaydı okur ve doğrular; bozuksa SaveError fırlatır. */
 export async function loadSave(id: string, pageVersion: number): Promise<SaveRecord | null> {

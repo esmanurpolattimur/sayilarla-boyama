@@ -10,7 +10,7 @@ import { Progress } from "../engine/progress";
 import { buildHighlight, Renderer, type FillAnim } from "../engine/renderer";
 import { clipRect, type Rect, Surface } from "../engine/surface";
 import { clamp, lerpState, Viewport, type Pt, type ViewState } from "../engine/viewport";
-import { loadSave, putSave, savePrefs, SaveError, SAVE_FORMAT, type LogEntry, type Prefs } from "../storage/db";
+import { loadSave, pageSignature, putSave, savePrefs, SaveError, SAVE_FORMAT, type LogEntry, type Prefs } from "../storage/db";
 import { pickRecorderMime, playReplay } from "../timelapse/replay";
 import { confirmDialog, downloadBlob, showDialog, toast } from "../ui/dialog";
 import { MiniPalette } from "../ui/palette";
@@ -235,7 +235,13 @@ export class Editor {
         bmp.close?.();
         const img = this.paintCtx.getImageData(0, 0, this.paint.width, this.paint.height);
         this.surface.data.set(img.data);
-        this.log = rec.log;
+        // Sayfa yeniden üretildiyse günlükteki bölge kimlikleri geçersizdir: boyama kalır, günlük sıfırlanır.
+        const sig = pageSignature(this.page.json);
+        if (rec.pageSig !== sig) {
+          this.log = [];
+          this.dirtySinceSave = true;
+          void showDialog(this.root, "Bu sayfa güncellendi. Boyaman korundu, hızlandırılmış tekrar geçmişi sıfırlandı.", [{ label: "Tamam", value: "ok" }]);
+        } else this.log = rec.log;
         this.selected = clamp(rec.selectedColor | 0, 0, this.page.json.palette.length - 1);
         this.sizePct = clamp(rec.brush?.sizePct ?? DEFAULT_SIZE_PCT, 1, 100);
         this.opacity = clamp(rec.brush?.opacity ?? 100, 1, 100);
@@ -887,6 +893,7 @@ export class Editor {
       id: this.page.json.id,
       format: SAVE_FORMAT,
       pageVersion: this.page.json.version,
+      pageSig: pageSignature(this.page.json),
       paint,
       thumb,
       completed: [...this.progress.complete.keys()].filter((i) => this.progress.complete[i]),

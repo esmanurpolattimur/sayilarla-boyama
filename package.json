@@ -8,10 +8,14 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "test": "vitest run",
-    "pages": "python tools/art/gen_samples.py && python tools/make_page.py tools/art/out/kolay-deniz-feneri.png --id deniz-feneri --title \"Deniz Feneri\" --colors 12 && python tools/make_page.py tools/art/out/orta-dag-evi.png --id dag-evi --title \"Dağ Evi\" --colors 24 && python tools/make_page.py tools/art/out/zor-mercan-resifi.png --id mercan-resifi --title \"Mercan Resifi\" --colors 37"
+    "pages": "tsx tools/make-page.ts tools/art/out/kolay-deniz-feneri.png --id deniz-feneri --title \"Deniz Feneri\" --colors 12 --min-area 180 && tsx tools/make-page.ts tools/art/out/orta-dag-evi.png --id dag-evi --title \"Dağ Evi\" --colors 24 --min-area 180 && tsx tools/make-page.ts tools/art/out/zor-mercan-resifi.png --id mercan-resifi --title \"Mercan Resifi\" --colors 37 --min-area 180 && tsx tools/make-page.ts tools/art/out/zor-tatli-diyari.png --id tatli-diyari --title \"Tatlı Diyarı\" --colors 37 --min-area 180 && tsx tools/make-page.ts tools/art/out/zor-cadi-kazani.png --id cadi-kazani --title \"Cadı Kazanı\" --colors 37 --min-area 180 && tsx tools/make-page.ts tools/art/out/zor-ejderha-kalesi.png --id ejderha-kalesi --title \"Ejderha Kalesi\" --colors 37 --min-area 180 && tsx tools/make-page.ts tools/art/out/zor-okuma-kosesi.png --id okuma-kosesi --title \"Okuma Köşesi\" --colors 37 --min-area 180 && tsx tools/make-page.ts tools/art/out/zor-cicek-bahcesi.png --id cicek-bahcesi --title \"Çiçek Bahçesi\" --colors 37 --min-area 180",
+    "make-page": "tsx tools/make-page.ts"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
     "fake-indexeddb": "^6.2.9",
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
