@@ -496,7 +496,6 @@ button {
 .tool svg { display: block; width: auto; }
 .tool-brush svg { height: 236px; }
 .tool-eraser svg { height: 196px; }
-.tool-picker svg { height: 206px; }
 .tool .tip { fill: var(--tip, #3e7c8c); }
 .tool.active {
   transform: translateY(-34px) rotate(-3deg);

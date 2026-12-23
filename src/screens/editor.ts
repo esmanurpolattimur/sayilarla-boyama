@@ -61,7 +61,6 @@ export class Editor {
   private sizePct = DEFAULT_SIZE_PCT;
   private opacity = 100;
   private tool: "brush" | "eraser" = "brush";
-  private picker = false;
 
   private fillAnim: (FillAnim & { start: number; rect: Rect }) | null = null;
   private flash: { color: number; t: number; start: number } | null = null;
@@ -209,10 +208,6 @@ export class Editor {
         this.opacity = v;
         this.scheduleSave(false);
       },
-      picker: () => {
-        this.picker = !this.picker;
-        this.sidebar.setPicker(this.picker);
-      },
       brush: () => this.setTool("brush"),
       // silgi düğmesi aç/kapa çalışır: ikinci dokunuş fırçaya döner
       eraser: () => this.setTool(this.tool === "eraser" ? "brush" : "eraser"),
@@ -292,12 +287,6 @@ export class Editor {
       return false;
     }
     const d = this.toDrawing(p);
-    if (this.picker) {
-      if (this.inDrawing(d)) this.pickColor(d);
-      this.picker = false;
-      this.sidebar.setPicker(false);
-      return false;
-    }
     const px = sizePctToPx(this.sizePct);
     if (!this.inDrawing(d, px / 2)) return false;
     const eraser = this.tool === "eraser";
@@ -491,24 +480,6 @@ export class Editor {
     this.pushSurface(this.fillAnim.rect);
     this.fillAnim = null;
     this.requestRender();
-  }
-
-  private pickColor(d: Pt): void {
-    const [r, g, b, a] = this.surface.pixel(Math.floor(d.x), Math.floor(d.y));
-    const k = a / 255;
-    const cr = r * k + 255 * (1 - k);
-    const cg = g * k + 255 * (1 - k);
-    const cb = b * k + 255 * (1 - k);
-    let best = 0;
-    let bestD = Infinity;
-    this.page.rgb.forEach(([pr, pg, pb], i) => {
-      const dd = (pr - cr) ** 2 + (pg - cg) ** 2 + (pb - cb) ** 2;
-      if (dd < bestD) {
-        bestD = dd;
-        best = i;
-      }
-    });
-    this.select(best);
   }
 
   // ------------------------------------------------------------------ geçmiş

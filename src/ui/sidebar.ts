@@ -1,7 +1,7 @@
 import { icons } from "./icons";
 
 /**
- * Araç kavanozu (solak seçeneğinde sağda): fırça, silgi, damlalık; altında kalınlık ve opaklık.
+ * Araç kavanozu (solak seçeneğinde sağda): fırça ve silgi; altında kalınlık ve opaklık.
  * Dar ekranda (telefon) CSS ile yatay tepsiye dönüşür.
  */
 
@@ -10,7 +10,6 @@ export interface SidebarHandlers {
   opacity(pct: number, dragging: boolean): void;
   brush(): void;
   eraser(): void;
-  picker(): void;
 }
 
 /** Dokunmatik dostu kaydırıcı. Yatay; klavye okları ile de çalışır. */
@@ -87,7 +86,6 @@ class Slider {
 
 const BRUSH_SVG = `<svg viewBox="0 0 44 360" aria-hidden="true" preserveAspectRatio="xMidYMax meet"><path class="tip" d="M22 4C13 24 11 50 13 80H31C33 50 31 24 22 4Z"/><path d="M22 8C19 20 18 32 19 44" stroke="rgba(255,255,255,0.45)" stroke-width="2" fill="none" stroke-linecap="round"/><rect x="12" y="78" width="20" height="48" rx="3" fill="#d4d8dd" stroke="#8d939a"/><path d="M12 94H32M12 110H32" stroke="#8d939a"/><rect x="14" y="124" width="16" height="232" rx="8" fill="#a8652f"/><rect x="16" y="128" width="4" height="224" rx="2" fill="rgba(255,255,255,0.22)"/></svg>`;
 const ERASER_SVG = `<svg viewBox="0 0 36 300" aria-hidden="true" preserveAspectRatio="xMidYMax meet"><rect x="7" y="4" width="22" height="40" rx="6" fill="#f2a7b6" stroke="#b56a7a"/><rect x="6" y="40" width="24" height="18" fill="#c9ccd1" stroke="#8d939a"/><rect x="8" y="58" width="20" height="240" fill="#2f6e5a"/><rect x="10" y="62" width="4" height="232" fill="rgba(255,255,255,0.2)"/></svg>`;
-const DROPPER_SVG = `<svg viewBox="0 0 36 320" aria-hidden="true" preserveAspectRatio="xMidYMax meet"><ellipse cx="18" cy="30" rx="13" ry="26" fill="#2b2522"/><rect x="9" y="50" width="18" height="10" rx="2" fill="#5a4a40"/><path d="M11 60H25V290L18 316L11 290Z" fill="rgba(210,235,255,0.55)" stroke="#9fb8cc" stroke-width="1.5"/></svg>`;
 const JAR_SVG = `<svg class="jar-pot" viewBox="0 0 210 200" aria-hidden="true" preserveAspectRatio="none"><path d="M22 20H188L178 188Q176 198 166 198H44Q34 198 32 188Z" fill="#b5542f"/><path d="M22 20H188L186 46H24Z" fill="#c9653b"/><ellipse cx="105" cy="20" rx="86" ry="10" fill="#7a3418"/><path d="M40 70Q42 150 50 186" stroke="rgba(255,255,255,0.18)" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M30 110H180M32 140H178" stroke="rgba(0,0,0,0.12)" stroke-width="3"/></svg>`;
 
 export class Sidebar {
@@ -96,9 +94,7 @@ export class Sidebar {
   readonly opacitySlider: Slider;
   private brushBtn: HTMLButtonElement;
   private eraserBtn: HTMLButtonElement;
-  private pickerBtn: HTMLButtonElement;
   private tool: "brush" | "eraser" = "brush";
-  private picker = false;
 
   constructor(h: SidebarHandlers) {
     const el = document.createElement("div");
@@ -108,19 +104,16 @@ export class Sidebar {
         <div class="jar-tools">
           <button class="tool tool-brush" data-t="brush" aria-label="Fırça" title="Fırça">${BRUSH_SVG}<i class="tool-ico">${icons.brush}</i></button>
           <button class="tool tool-eraser" data-t="eraser" aria-label="Silgi" title="Silgi: çiz ya da bölgeye basılı tut">${ERASER_SVG}<i class="tool-ico">${icons.eraser}</i></button>
-          <button class="tool tool-picker" data-t="picker" aria-label="Damlalık" title="Damlalık: sayfadan renk seç">${DROPPER_SVG}<i class="tool-ico">${icons.picker}</i></button>
         </div>
         ${JAR_SVG}
-        <div class="jar-labels" aria-hidden="true"><span>Fırça</span><span>Silgi</span><span>Damlalık</span></div>
+        <div class="jar-labels" aria-hidden="true"><span>Fırça</span><span>Silgi</span></div>
       </div>
       <div class="sliders"></div>`;
     this.el = el;
     this.brushBtn = el.querySelector(".tool-brush")!;
     this.eraserBtn = el.querySelector(".tool-eraser")!;
-    this.pickerBtn = el.querySelector(".tool-picker")!;
     this.brushBtn.onclick = () => h.brush();
     this.eraserBtn.onclick = () => h.eraser();
-    this.pickerBtn.onclick = () => h.picker();
     this.sizeSlider = new Slider("Kalınlık", 1, 100, (v) => String(v), h.size);
     this.opacitySlider = new Slider("Opaklık", 1, 100, (v) => `%${v}`, h.opacity);
     el.querySelector(".sliders")!.append(this.sizeSlider.el, this.opacitySlider.el);
@@ -131,12 +124,11 @@ export class Sidebar {
   }
 
   private sync(): void {
-    const brush = this.tool === "brush" && !this.picker;
-    const eraser = this.tool === "eraser" && !this.picker;
+    const brush = this.tool === "brush";
+    const eraser = this.tool === "eraser";
     const items: [HTMLButtonElement, boolean][] = [
       [this.brushBtn, brush],
       [this.eraserBtn, eraser],
-      [this.pickerBtn, this.picker],
     ];
     for (const [b, on] of items) {
       b.classList.toggle("active", on);
@@ -146,11 +138,6 @@ export class Sidebar {
 
   setTool(t: "brush" | "eraser"): void {
     this.tool = t;
-    this.sync();
-  }
-
-  setPicker(on: boolean): void {
-    this.picker = on;
     this.sync();
   }
 
