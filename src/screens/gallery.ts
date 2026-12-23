@@ -5,7 +5,8 @@
  */
 import { fetchIndex, type PageIndexEntry } from "../engine/page";
 import { deleteSave, deleteUserPage, getRawSave, getSaveSummary, listUserPages, renameUserPage } from "../storage/db";
-import { confirmDialog, downloadBlob, promptDialog, showDialog, toast } from "../ui/dialog";
+import { confirmDialog, promptDialog, showDialog, toast } from "../ui/dialog";
+import { saveToDevice } from "../ui/save";
 import { icons } from "../ui/icons";
 
 export interface GalleryOptions {
@@ -180,7 +181,7 @@ export class Gallery {
       ctx.fillRect(0, 0, cv.width, cv.height);
       ctx.drawImage(bmp, 0, 0);
       const blob = await new Promise<Blob | null>((r) => cv.toBlob(r, "image/png"));
-      if (blob) downloadBlob(blob, `${p.id}.png`);
+      if (blob) await saveToDevice(this.parent, blob, `${p.id}.png`);
     } catch {
       void showDialog(this.parent, "Kayıt bozuk olduğu için görsel kaydedilemedi.", [{ label: "Tamam", value: "ok" }]);
     }

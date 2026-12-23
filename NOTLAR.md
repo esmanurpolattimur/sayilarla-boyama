@@ -71,6 +71,7 @@ Sayfa üretim algoritması tek yerde: `src/pipeline/` (TypeScript). Komut satır
 | Yatay/kare kâğıt | Kâğıt oranı çizimin yönüne uyar (yatayda yatay A4); çizim + palet sığmazsa kâğıt uzar. Dikey sayfaların düzeni değişmedi |
 | Galeri | "Fotoğraflarım" (ilk kart Fotoğrafını boya, sonra en yeni önce kullanıcı sayfaları), ardından "Hazır sayfalar". Yatay/kare küçük resimler kırpılmadan sığar |
 | Silgi (kullanıcı isteği, 2026-12-22) | Sol panelde "Silgi" yazılı büyük düğme (üst çubuktakiyle eşzamanlı). Silgi seçiliyken bölgeye 400 ms basılı tutmak bölgenin tamamını temizler; günlüğe `clear` işlemi yazılır, tekrar oynatma ve geri alma bunu destekler; boş bölgede geçmişe adım eklenmez |
+| Galeriye kaydet (kullanıcı isteği, 2026-12-24) | "Görseli kaydet", "Videoyu kaydet" ve galeri menüsündeki "PNG olarak kaydet" dokunmatik cihazlarda paylaşım sayfasını açar (Web Share, dosya ile): iPad'de "Görüntüyü Kaydet", Android'de Galeri/Fotoğraflar seçilince dosya fotoğraf galerisine girer. Web'den doğrudan fotoğraf galerisine yazmanın başka yolu yok. Görsel hazırlanırken dokunma süresi dolarsa "Görsel hazır · Galeriye kaydet" penceresi tekrar dokunma ister. Fare kullanılan cihazlarda ve paylaşım olmayan tarayıcılarda eskisi gibi dosya indirilir |
 | Geliştirme kancası | Yalnızca `npm run dev`'de `window.__editor` (tarayıcı testleri için); üretim derlemesinde yok |
 
 ## Test raporu

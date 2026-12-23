@@ -12,7 +12,8 @@ import { clipRect, type Rect, Surface } from "../engine/surface";
 import { clamp, lerpState, Viewport, type Pt, type ViewState } from "../engine/viewport";
 import { loadSave, pageSignature, putSave, savePrefs, SaveError, SAVE_FORMAT, type LogEntry, type Prefs } from "../storage/db";
 import { pickRecorderMime, playReplay } from "../timelapse/replay";
-import { confirmDialog, downloadBlob, showDialog, toast } from "../ui/dialog";
+import { confirmDialog, showDialog, toast } from "../ui/dialog";
+import { saveToDevice } from "../ui/save";
 import { MiniPalette } from "../ui/palette";
 import { Sidebar } from "../ui/sidebar";
 import { Topbar } from "../ui/topbar";
@@ -654,7 +655,7 @@ export class Editor {
     ctx.fillRect(0, 0, cv.width, cv.height);
     ctx.drawImage(this.paint, 0, 0);
     const blob = await new Promise<Blob | null>((res) => cv.toBlob(res, "image/png"));
-    if (blob) downloadBlob(blob, `${this.page.json.id}.png`);
+    if (blob) await saveToDevice(this.root, blob, `${this.page.json.id}.png`);
   }
 
   private async showReplay(): Promise<void> {
@@ -699,7 +700,7 @@ export class Editor {
         const blob = await handle.done;
         exportBtn!.disabled = false;
         exportBtn!.textContent = "Videoyu kaydet";
-        if (blob && blob.size > 0) downloadBlob(blob, `${this.page.json.id}-tekrar.${mime!.includes("mp4") ? "mp4" : "webm"}`);
+        if (blob && blob.size > 0) await saveToDevice(this.root, blob, `${this.page.json.id}-tekrar.${mime!.includes("mp4") ? "mp4" : "webm"}`);
       };
     }
   }
