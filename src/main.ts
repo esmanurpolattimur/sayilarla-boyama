@@ -1,3 +1,10 @@
+import "@fontsource-variable/fraunces/wght-italic.css";
+import "@fontsource/dm-sans/latin-400.css";
+import "@fontsource/dm-sans/latin-ext-400.css";
+import "@fontsource/dm-sans/latin-500.css";
+import "@fontsource/dm-sans/latin-ext-500.css";
+import "@fontsource/dm-sans/latin-700.css";
+import "@fontsource/dm-sans/latin-ext-700.css";
 import { Editor } from "./screens/editor";
 import { Gallery } from "./screens/gallery";
 import { ImportScreen } from "./screens/import";

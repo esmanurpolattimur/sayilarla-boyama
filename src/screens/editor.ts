@@ -183,17 +183,22 @@ export class Editor {
   private gestureStart: ViewState = { scale: 1, rot: 0, tx: 0, ty: 0 };
 
   private buildUi(): void {
-    this.topbar = new Topbar({
-      gallery: () => void this.exit(),
-      tool: (t) => this.setTool(t),
-      toggleSettings: () => this.toggleSettings(),
-      toggleMiniPalette: () => this.toggleMini(),
-      nextGap: () => this.nextGap(),
-      dropColor: (cx, cy) => {
-        const r = this.canvas.getBoundingClientRect();
-        this.fillAtScreen({ x: cx - r.left, y: cy - r.top });
+    this.topbar = new Topbar(
+      {
+        gallery: () => void this.exit(),
+        toggleSettings: () => this.toggleSettings(),
+        toggleMiniPalette: () => this.toggleMini(),
+        nextGap: () => this.nextGap(),
+        undo: () => this.undo(),
+        redo: () => this.redo(),
+        dropColor: (cx, cy) => {
+          const r = this.canvas.getBoundingClientRect();
+          this.fillAtScreen({ x: cx - r.left, y: cy - r.top });
+        },
       },
-    });
+      this.canvas,
+    );
+    this.topbar.setTitle(this.page.json.title);
     this.sidebar = new Sidebar({
       size: (v, dragging) => {
         this.sizePct = v;
@@ -208,15 +213,16 @@ export class Editor {
         this.picker = !this.picker;
         this.sidebar.setPicker(this.picker);
       },
+      brush: () => this.setTool("brush"),
+      // silgi düğmesi aç/kapa çalışır: ikinci dokunuş fırçaya döner
       eraser: () => this.setTool(this.tool === "eraser" ? "brush" : "eraser"),
-      undo: () => this.undo(),
-      redo: () => this.redo(),
     });
-    this.root.append(this.topbar.el, this.sidebar.el);
-    this.sidebar.setLeftHanded(this.opts.prefs.leftHanded);
-    this.topbar.setTool(this.tool);
-    this.sidebar.setEraser(this.tool === "eraser");
-    if (this.opts.prefs.miniPalette.open) this.toggleMini(true);
+    this.mini = new MiniPalette(this.page.json.palette, (i) => this.select(i));
+    this.topbar.paletteHost.appendChild(this.mini.el);
+    this.root.append(this.topbar.el, this.sidebar.el, this.topbar.desk);
+    this.setLeftHanded(this.opts.prefs.leftHanded);
+    this.sidebar.setTool(this.tool);
+    this.topbar.setMiniOpen(!this.opts.prefs.paletteHidden);
   }
 
   private async restore(): Promise<void> {
@@ -261,8 +267,7 @@ export class Editor {
     this.finished = this.progress.isFinished();
     this.sidebar.sizeSlider.set(this.sizePct);
     this.sidebar.opacitySlider.set(this.opacity);
-    this.topbar.setTool(this.tool);
-    this.sidebar.setEraser(this.tool === "eraser");
+    this.sidebar.setTool(this.tool);
     this.afterSelection();
     this.updateStatus();
   }
@@ -417,7 +422,7 @@ export class Editor {
     if (this.opts.prefs.assisted && region.color !== this.selected) {
       // yardımlı modda yanlış renk reddedilir; doğru palet kutusu parlar
       this.flash = { color: region.color, t: 0, start: performance.now() };
-      if (this.mini) this.flashMini(region.color);
+      this.flashMini(region.color);
       this.requestRender();
       return;
     }
@@ -551,8 +556,9 @@ export class Editor {
 
   private updateStatus(): void {
     this.topbar.setPercent(this.progress.percent());
-    this.sidebar.setUndoRedo(this.history.canUndo, this.history.canRedo);
+    this.topbar.setUndoRedo(this.history.canUndo, this.history.canRedo);
     this.mini?.update(this.selected, (i) => this.progress.colorDone(i));
+    this.updateTube();
   }
 
   private select(i: number): void {
@@ -563,8 +569,10 @@ export class Editor {
   }
 
   private afterSelection(): void {
-    this.topbar.setColor(this.page.json.palette[this.selected].hex);
+    this.updateTube();
+    this.sidebar.setColor(this.page.json.palette[this.selected].hex);
     this.mini?.update(this.selected, (i) => this.progress.colorDone(i));
+    this.mini?.reveal(this.selected);
     if (this.opts.prefs.highlight) this.rebuildHighlight();
     this.requestRender();
   }
@@ -578,8 +586,7 @@ export class Editor {
   private setTool(t: "brush" | "eraser"): void {
     const changed = this.tool !== t;
     this.tool = t;
-    this.topbar.setTool(t);
-    this.sidebar?.setEraser(t === "eraser");
+    this.sidebar?.setTool(t);
     if (changed && t === "eraser" && !this.eraserHintShown) {
       this.eraserHintShown = true;
       toast(this.root, "Silgi: çizerek sil ya da bir bölgeye basılı tutarak tamamını temizle.", 3500);
@@ -621,13 +628,13 @@ export class Editor {
 
   // ------------------------------------------------------------------ bitiş
   private enterFinished(animate: boolean): void {
-    this.animateView(this.view.fitState(), animate ? 600 : 0);
     if (animate && !reducedMotion()) this.finishAnim = { start: performance.now() };
     else this.linesAlpha = 0;
     this.finishEl?.remove();
     const el = document.createElement("div");
     el.className = "finish";
-    el.innerHTML = `<button data-a="replay">Tekrar izle</button><button data-a="save">Görseli kaydet</button><button class="secondary" data-a="gallery">Galeri</button>`;
+    el.innerHTML = `<p class="finish-title">Eserin hazır.</p>
+      <div class="finish-row"><button data-a="replay">Tekrar izle</button><button data-a="save">Görseli kaydet</button><button class="secondary" data-a="gallery">Salona dön</button></div>`;
     el.addEventListener("click", (e) => {
       const a = (e.target as HTMLElement).closest("button")?.dataset.a;
       if (a === "replay") void this.showReplay();
@@ -635,15 +642,23 @@ export class Editor {
       if (a === "gallery") void this.exit();
     });
     this.root.appendChild(el);
+    this.root.classList.add("finished");
     this.finishEl = el;
+    // araçlar gizlenir, sayfa çerçeveyle birlikte ortalanır
+    this.view.pad = 64;
+    this.measureInsets();
+    this.animateView(this.view.fitState(), animate ? 600 : 0);
     this.requestRender();
   }
 
   private leaveFinished(): void {
     this.finishAnim = null;
     this.linesAlpha = 1;
+    this.root.classList.remove("finished");
     this.finishEl?.remove();
     this.finishEl = null;
+    this.view.pad = 24;
+    this.measureInsets();
   }
 
   async exportPng(): Promise<void> {
@@ -727,9 +742,17 @@ export class Editor {
     dot.style.width = dot.style.height = `${shown}px`;
     dot.style.background = this.tool === "eraser" ? "#ddd" : this.page.json.palette[this.selected].hex;
     dot.style.boxShadow = "0 0 0 1px rgba(255,255,255,0.5)";
-    const left = this.opts.prefs.leftHanded ? a.left - rootR.left - this.sizePreview.offsetWidth - 14 : a.right - rootR.left + 18;
+    const pw = this.sizePreview.offsetWidth;
+    const ph = this.sizePreview.offsetHeight;
+    let left = this.opts.prefs.leftHanded ? a.left - rootR.left - pw - 14 : a.right - rootR.left + 18;
+    let top = a.top - rootR.top + a.height / 2 - ph / 2;
+    if (left < 0 || left + pw > rootR.width) {
+      // telefonda kaydırıcı alttaki tepside: önizleme üstünde
+      left = Math.min(Math.max(8, a.left - rootR.left), rootR.width - pw - 8);
+      top = a.top - rootR.top - ph - 12;
+    }
     this.sizePreview.style.left = `${left}px`;
-    this.sizePreview.style.top = `${a.top - rootR.top + a.height / 2 - this.sizePreview.offsetHeight / 2}px`;
+    this.sizePreview.style.top = `${top}px`;
   }
 
   private toggleSettings(): void {
@@ -755,7 +778,7 @@ export class Editor {
       const inp = e.target as HTMLInputElement;
       const k = inp.dataset.k as keyof Prefs;
       (p as unknown as Record<string, boolean>)[k] = inp.checked;
-      if (k === "leftHanded") this.sidebar.setLeftHanded(inp.checked);
+      if (k === "leftHanded") this.setLeftHanded(inp.checked);
       if (k === "sound") this.sound.enabled = inp.checked;
       if (k === "highlight") {
         if (inp.checked) this.rebuildHighlight();
@@ -781,35 +804,49 @@ export class Editor {
     window.addEventListener("pointerdown", closer, true);
   }
 
-  private toggleMini(forceOpen?: boolean): void {
+  private toggleMini(): void {
     const prefs = this.opts.prefs;
-    const open = forceOpen ?? !this.mini;
-    if (!open) {
-      this.mini?.el.remove();
-      this.mini = null;
-    } else if (!this.mini) {
-      this.mini = new MiniPalette(
-        this.page.json.palette,
-        (i) => this.select(i),
-        (x, y) => {
-          prefs.miniPalette.x = x;
-          prefs.miniPalette.y = y;
-          void savePrefs(prefs);
-        },
-      );
-      this.root.appendChild(this.mini.el);
-      const { x, y } = prefs.miniPalette;
-      const w = this.mini.el.offsetWidth;
-      this.mini.place(x >= 0 ? x : this.root.clientWidth - w - 16, y >= 0 ? y : 70);
-      this.mini.update(this.selected, (i) => this.progress.colorDone(i));
-    }
-    prefs.miniPalette.open = open;
-    this.topbar.setMiniOpen(open);
+    prefs.paletteHidden = !prefs.paletteHidden;
+    this.topbar.setMiniOpen(!prefs.paletteHidden);
     void savePrefs(prefs);
+    this.onResize();
+  }
+
+  private setLeftHanded(left: boolean): void {
+    this.sidebar.setLeftHanded(left);
+    this.topbar.desk.classList.toggle("left", left);
+    if (this.view) this.onResize();
+  }
+
+  private updateTube(): void {
+    const p = this.page.json.palette[this.selected];
+    this.topbar.setColor(p.hex, p.symbol, this.progress.remainingByColor[this.selected]);
+  }
+
+  /** Araç kavanozu, masa sütunu ve üst şeridin kapladığı kenarları ölç; sayfa kalan alana sığar. */
+  private measureInsets(): void {
+    const root = this.root.getBoundingClientRect();
+    const w = root.width;
+    const h = root.height;
+    const v = this.view;
+    v.insetTop = this.topbar.el.getBoundingClientRect().bottom - root.top;
+    v.insetLeft = v.insetRight = v.insetBottom = 0;
+    for (const el of [this.sidebar.el, this.topbar.desk, this.finishEl]) {
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const x0 = r.left - root.left;
+      const x1 = r.right - root.left;
+      const y0 = r.top - root.top;
+      if (r.width > w * 0.6) v.insetBottom = Math.max(v.insetBottom, h - y0);
+      else if (x0 + r.width / 2 < w / 2) v.insetLeft = Math.max(v.insetLeft, x1);
+      else v.insetRight = Math.max(v.insetRight, w - x0);
+    }
   }
 
   private flashMini(color: number): void {
-    const b = this.mini?.el.querySelectorAll("button")[color] as HTMLElement | undefined;
+    const b = this.mini?.button(color);
+    this.mini?.reveal(color);
     b?.animate([{ transform: "scale(1)" }, { transform: "scale(1.25)" }, { transform: "scale(1)" }], { duration: 300, iterations: 2 });
   }
 
@@ -846,12 +883,16 @@ export class Editor {
     const w = this.root.clientWidth;
     const h = this.root.clientHeight;
     this.renderer.resize(w, h);
-    this.view.insetTop = this.topbar.el.offsetHeight;
+    const wasFit = !first && this.view.rot === 0 && Math.abs(this.view.scale - this.view.fitScale()) < 1e-6;
+    this.measureInsets();
     if (first) {
       this.view.screenW = w;
       this.view.screenH = h;
-    } else this.view.resize(w, h);
-    if (this.mini) this.mini.place(this.mini.x, this.mini.y);
+    } else {
+      this.view.resize(w, h);
+      // kenar panelleri değişince (palet gizle, solak) sığdırılmış görünüm yeniden sığar
+      if (wasFit) this.view.fit();
+    }
     this.requestRender();
   }
 
@@ -901,6 +942,7 @@ export class Editor {
       complete: this.progress.complete,
       colorDone: (c) => this.progress.colorDone(c),
       selected: this.selected,
+      frame: this.finished ? 1 - this.linesAlpha : 0,
       flash: this.flash,
     });
     if (again) this.requestRender();

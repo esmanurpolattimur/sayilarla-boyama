@@ -1,5 +1,7 @@
 /**
- * Galeri: ilk kart "Fotoğrafını boya"; kullanıcının sayfaları "Fotoğraflarım" altında, sonra hazır sayfalar.
+ * Galeri (müze salonu): duvarda çerçeveli sayfalar yatay dizilir, salon kaydırılarak gezilir.
+ * İlk sırada şövale "Fotoğrafını boya"; en son boyanan sayfa "Devam et" levhasıyla büyük çerçevede;
+ * sonra kullanıcının sayfaları "Fotoğraflarım", ardından hazır sayfalar. Telefonda dikey akar.
  * Kartlarda küçük resim, başlık, renk sayısı ve yüzde. Menü: devam et, baştan başla, PNG kaydet;
  * kullanıcı sayfalarında ayrıca yeniden adlandır ve sil.
  */
@@ -25,6 +27,7 @@ interface CardEntry {
 export class Gallery {
   readonly el: HTMLElement;
   private urls: string[] = [];
+  private frameIdx = 0;
   private loadSeq = 0;
 
   constructor(
@@ -33,10 +36,41 @@ export class Gallery {
   ) {
     this.el = document.createElement("div");
     this.el.className = "gallery";
-    this.el.innerHTML = `<h1>Sayılarla Boyama</h1>
-      <h2>Fotoğraflarım</h2><div class="grid user-grid"></div>
-      <h2>Hazır sayfalar</h2><div class="grid ready-grid"></div>`;
+    this.el.innerHTML = `
+      <div class="room" aria-hidden="true">
+        <div class="wall"></div><div class="wainscot"></div><div class="floor"></div>
+        <div class="beam b1"></div><div class="beam b2"></div><div class="beam b3"></div>
+      </div>
+      <header class="hall-bar"><h1>Atölye <span>Sayılarla Boyama</span></h1></header>
+      <div class="hall" tabindex="-1">
+        <div class="track">
+          <div class="wing photo-wing"></div>
+          <div class="wing hero-wing"></div>
+          <div class="wing user-wing"><h2 class="wing-sign" hidden>Fotoğraflarım</h2><div class="grid user-grid"></div></div>
+          <div class="wing ready-wing"><h2 class="wing-sign">Hazır sayfalar</h2><div class="grid ready-grid"></div></div>
+        </div>
+      </div>
+      <div class="hall-nav">
+        <button class="nav-btn" data-d="-1" aria-label="Önceki duvar">${icons.back}</button>
+        <span>Kaydır, salonda dolaş</span>
+        <button class="nav-btn next" data-d="1" aria-label="Sonraki duvar">${icons.back}</button>
+      </div>`;
     parent.appendChild(this.el);
+    const hall = this.el.querySelector<HTMLElement>(".hall")!;
+    this.el.querySelector(".hall-nav")!.addEventListener("click", (e) => {
+      const d = Number((e.target as HTMLElement).closest<HTMLElement>(".nav-btn")?.dataset.d ?? 0);
+      if (d) hall.scrollBy({ left: d * hall.clientWidth * 0.8, behavior: "smooth" });
+    });
+    // fare tekerleği salonda yatay gezdirir
+    hall.addEventListener(
+      "wheel",
+      (e) => {
+        if (hall.scrollWidth <= hall.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+        hall.scrollLeft += e.deltaY;
+        e.preventDefault();
+      },
+      { passive: false },
+    );
     void this.load();
   }
 
@@ -46,9 +80,12 @@ export class Gallery {
     card.innerHTML = `
       <label class="open photo-open">
         <input type="file" accept="image/*" class="visually-hidden" aria-label="Fotoğrafını boya: fotoğraf seç"/>
-        <span class="photo-icon">${icons.photo}</span>
-        <span class="photo-title">Fotoğrafını boya</span>
-        <span class="photo-sub">Kendi fotoğrafından numaralı sayfa</span>
+        <span class="easel" aria-hidden="true"><i class="leg l"></i><i class="leg r"></i><i class="leg b"></i><i class="ledge"></i></span>
+        <span class="canvas-blank">
+          <span class="photo-icon">${icons.photo}</span>
+          <span class="photo-title">Fotoğrafını boya</span>
+          <span class="photo-sub">Kendi fotoğrafından numaralı sayfa</span>
+        </span>
       </label>`;
     const input = card.querySelector<HTMLInputElement>("input")!;
     input.onchange = () => {
@@ -63,14 +100,21 @@ export class Gallery {
     const seq = ++this.loadSeq;
     const userGrid = this.el.querySelector<HTMLElement>(".user-grid")!;
     const readyGrid = this.el.querySelector<HTMLElement>(".ready-grid")!;
-    userGrid.replaceChildren(this.photoCard());
+    const heroWing = this.el.querySelector<HTMLElement>(".hero-wing")!;
+    const userSign = this.el.querySelector<HTMLElement>(".user-wing .wing-sign")!;
+    this.el.querySelector(".photo-wing")!.replaceChildren(this.photoCard());
+    userGrid.replaceChildren();
     readyGrid.replaceChildren();
+    heroWing.replaceChildren();
+    this.heroAt = 0;
     const users = await listUserPages();
+    userSign.hidden = !users.length;
     for (const u of users) {
       const card = await this.card({ id: u.id, title: u.page.title, colors: u.page.palette.length, thumb: u.thumb, user: true });
       if (seq !== this.loadSeq) return;
       userGrid.appendChild(card);
     }
+    this.placeHero(heroWing);
     let pages: PageIndexEntry[];
     try {
       pages = await fetchIndex();
@@ -85,7 +129,29 @@ export class Gallery {
       const card = await this.card({ id: p.id, title: p.title, colors: p.colors, thumb, user: false });
       if (seq !== this.loadSeq) return;
       readyGrid.appendChild(card);
+      this.placeHero(heroWing);
     }
+    userSign.hidden = !userGrid.children.length;
+  }
+
+  private heroAt = 0;
+
+  /** En son boyanan, bitmemiş sayfa "Devam et" levhasıyla salonun başındaki büyük çerçeveye geçer. */
+  private placeHero(wing: HTMLElement): void {
+    let best: HTMLElement | null = null;
+    for (const c of this.el.querySelectorAll<HTMLElement>(".card[data-updated]")) {
+      const t = Number(c.dataset.updated);
+      if (t > this.heroAt && (!best || t > Number(best.dataset.updated))) best = c;
+    }
+    if (!best) return;
+    const old = wing.firstElementChild as HTMLElement | null;
+    if (old) {
+      old.classList.remove("hero");
+      this.el.querySelector<HTMLElement>(old.dataset.user ? ".user-grid" : ".ready-grid")!.appendChild(old);
+    }
+    this.heroAt = Number(best.dataset.updated);
+    best.classList.add("hero");
+    wing.appendChild(best);
   }
 
   private blobUrl(b: Blob): string {
@@ -97,13 +163,16 @@ export class Gallery {
   private async card(p: CardEntry): Promise<HTMLElement> {
     const save = await getSaveSummary(p.id);
     const card = document.createElement("div");
-    card.className = "card";
+    card.className = `card frame-${FRAMES[this.frameIdx++ % FRAMES.length]}`;
+    if (p.user) card.dataset.user = "1";
+    if (save && save.percent < 100 && save.updatedAt) card.dataset.updated = String(save.updatedAt);
     // başlanmış sayfada kullanıcının kendi boyaması
     const thumbUrl = save?.thumb ? this.blobUrl(save.thumb) : typeof p.thumb === "string" ? p.thumb : this.blobUrl(p.thumb);
     const pct = save ? save.percent : 0;
     card.innerHTML = `
-      <button class="open" aria-label="${esc(p.title)} sayfasını aç"><img class="thumb${p.user ? " fit" : ""}" alt="" src="${thumbUrl}" loading="lazy"/></button>
+      <button class="open" aria-label="${esc(p.title)} sayfasını aç"><span class="frame"><span class="mat"><img class="thumb${p.user ? " fit" : ""}" alt="" src="${thumbUrl}" loading="lazy"/></span></span></button>
       <div class="meta">
+        <span class="ribbon">Devam et</span>
         <div class="grow">
           <div class="title">${esc(p.title)}</div>
           <div class="sub">${p.colors} renk · %${pct}</div>
@@ -188,6 +257,7 @@ export class Gallery {
   }
 
   refresh(): void {
+    this.frameIdx = 0;
     this.urls.forEach((u) => URL.revokeObjectURL(u));
     this.urls = [];
     void this.load();
@@ -199,6 +269,8 @@ export class Gallery {
     this.el.remove();
   }
 }
+
+const FRAMES = ["gold", "walnut", "black", "gold", "walnut"];
 
 function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);

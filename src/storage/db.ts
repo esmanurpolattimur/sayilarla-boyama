@@ -44,6 +44,8 @@ export interface Prefs {
   assisted: boolean;
   penUsed: boolean;
   miniPalette: { open: boolean; x: number; y: number };
+  /** Atölye arayüzündeki ahşap palet gizlendi mi (varsayılan: görünür). */
+  paletteHidden: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -54,6 +56,7 @@ export const DEFAULT_PREFS: Prefs = {
   assisted: false,
   penUsed: false,
   miniPalette: { open: false, x: -1, y: -1 },
+  paletteHidden: false,
 };
 
 const DB_NAME = "sayilarla-boyama";

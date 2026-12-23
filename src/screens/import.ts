@@ -328,7 +328,7 @@ export class ImportScreen {
     const [cw] = this.cropper.cropSize();
     this.cropper.draw(ctx, f.x + f.w / 2, f.y + f.h / 2, f.w / cw);
     // çerçeve dışını karart
-    ctx.fillStyle = "rgba(20,20,22,0.72)";
+    ctx.fillStyle = "rgba(24,13,6,0.62)";
     ctx.beginPath();
     ctx.rect(0, 0, cv.clientWidth, cv.clientHeight);
     ctx.rect(f.x, f.y, f.w, f.h);

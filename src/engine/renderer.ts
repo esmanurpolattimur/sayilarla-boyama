@@ -38,6 +38,8 @@ export interface RenderState {
   colorDone: (c: number) => boolean;
   selected: number;
   flash: { color: number; t: number } | null;
+  /** Bitişte sayfanın çevresine yaldızlı çerçeve (0 = yok, 1 = tam). */
+  frame?: number;
 }
 
 export class Renderer {
@@ -46,7 +48,7 @@ export class Renderer {
   dpr = 1;
 
   constructor(private canvas: HTMLCanvasElement) {
-    const ctx = canvas.getContext("2d", { alpha: false });
+    const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Canvas 2D desteklenmiyor");
     this.ctx = ctx;
   }
@@ -75,8 +77,8 @@ export class Renderer {
     const { layout: L, view } = s;
     const dpr = this.dpr;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = CANVAS_BG;
-    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    // arka plan (atölye masası) CSS'te; tuval saydam
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
     const [a, b, c, d, e, f] = view.matrix();
     ctx.setTransform(a * dpr, b * dpr, c * dpr, d * dpr, e * dpr, f * dpr);
@@ -84,13 +86,18 @@ export class Renderer {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = smooth ? "high" : "low";
 
+    // 0. bitişte yaldızlı çerçeve
+    if (s.frame && s.frame > 0) this.drawFrame(L.sheetW, L.sheetH, s.frame, dpr);
+
     // 1. sayfa
-    ctx.shadowColor = "rgba(0,0,0,0.35)";
-    ctx.shadowBlur = 30 * view.scale * dpr;
+    ctx.shadowColor = "rgba(20,10,4,0.55)";
+    ctx.shadowBlur = 36 * dpr;
+    ctx.shadowOffsetY = 18 * dpr;
     ctx.fillStyle = "#FFFFFF";
     ctx.fillRect(0, 0, L.sheetW, L.sheetH);
     ctx.shadowColor = "transparent";
     ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
 
     // çizim alanına geç
     ctx.translate(L.drawX, L.drawY);
@@ -186,6 +193,31 @@ export class Renderer {
       }
       ctx.fillText(palette[r.color].symbol, x + 0.5, y + 0.5 + size * 0.04);
     }
+  }
+
+  private drawFrame(w: number, h: number, alpha: number, dpr: number): void {
+    const ctx = this.ctx;
+    const t = Math.max(w, h) * 0.055;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.shadowColor = "rgba(20,10,4,0.6)";
+    ctx.shadowBlur = 40 * dpr;
+    ctx.shadowOffsetY = 20 * dpr;
+    const g = ctx.createLinearGradient(-t, -t, w + t, h + t);
+    g.addColorStop(0, "#f3d98f");
+    g.addColorStop(0.3, "#b8892f");
+    g.addColorStop(0.55, "#f0cf7a");
+    g.addColorStop(0.8, "#9a6f22");
+    g.addColorStop(1, "#e4c070");
+    ctx.fillStyle = g;
+    ctx.fillRect(-t, -t, w + 2 * t, h + 2 * t);
+    ctx.shadowColor = "transparent";
+    ctx.lineWidth = t * 0.12;
+    ctx.strokeStyle = "rgba(90,60,15,0.55)";
+    ctx.strokeRect(-t * 0.55, -t * 0.55, w + t * 1.1, h + t * 1.1);
+    ctx.strokeStyle = "rgba(255,240,190,0.6)";
+    ctx.strokeRect(-t * 0.25, -t * 0.25, w + t * 0.5, h + t * 0.5);
+    ctx.restore();
   }
 
   private drawPalette(s: RenderState): void {

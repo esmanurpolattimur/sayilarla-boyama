@@ -20,6 +20,9 @@ export class Viewport {
   /** Ekranın üst/sol tarafında çubukların kapladığı alan (sığdırma hesabı için). */
   insetTop = 0;
   insetLeft = 0;
+  /** Sağdaki palet sütunu ve alttaki araç/palet tepsisi (sığdırma ve ortalama için). */
+  insetRight = 0;
+  insetBottom = 0;
 
   constructor(
     public contentW: number,
@@ -45,10 +48,13 @@ export class Viewport {
     return { x: cos * x - sin * y, y: sin * x + cos * y };
   }
 
+  /** Sığdırmada kenar boşluğu (bitişte çerçeve için büyür). */
+  pad = 24;
+
   fitScale(): number {
-    const pad = 24;
-    const w = Math.max(50, this.screenW - this.insetLeft - 2 * pad);
-    const h = Math.max(50, this.screenH - this.insetTop - 2 * pad);
+    const pad = this.pad;
+    const w = Math.max(50, this.screenW - this.insetLeft - this.insetRight - 2 * pad);
+    const h = Math.max(50, this.screenH - this.insetTop - this.insetBottom - 2 * pad);
     return Math.min(w / this.contentW, h / this.contentH);
   }
 
@@ -63,8 +69,8 @@ export class Viewport {
   /** Sayfayı ekrana sığdıran durum. */
   fitState(): { scale: number; rot: number; tx: number; ty: number } {
     const scale = this.fitScale();
-    const cx = this.insetLeft + (this.screenW - this.insetLeft) / 2;
-    const cy = this.insetTop + (this.screenH - this.insetTop) / 2;
+    const cx = w2(this);
+    const cy = h2(this);
     return { scale, rot: 0, tx: cx - (this.contentW * scale) / 2, ty: cy - (this.contentH * scale) / 2 };
   }
 
@@ -181,10 +187,10 @@ export class Viewport {
 }
 
 function w2(v: Viewport) {
-  return v.insetLeft + (v.screenW - v.insetLeft) / 2;
+  return v.insetLeft + (v.screenW - v.insetLeft - v.insetRight) / 2;
 }
 function h2(v: Viewport) {
-  return v.insetTop + (v.screenH - v.insetTop) / 2;
+  return v.insetTop + (v.screenH - v.insetTop - v.insetBottom) / 2;
 }
 
 export function clamp(v: number, lo: number, hi: number): number {
